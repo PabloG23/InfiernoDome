@@ -6,7 +6,7 @@ export default function HomePage() {
     <div className="min-w-0">
       {/* BLOQUE 1: HERO CINEMATOGRÁFICO ASIMÉTRICO (RESPONSIVO) */}
       <section className="hero-bg relative border-b border-dome-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20 lg:py-24 min-h-[78vh] flex flex-col justify-between gap-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-12 flex flex-col justify-between gap-8">
           {/* Etiqueta superior */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-dome-bg/90 border border-dome-border font-mono text-[11px] sm:text-xs uppercase tracking-widest text-dome-steel">
