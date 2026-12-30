@@ -35,7 +35,10 @@ Toda pantalla nueva (`/clases`, `/academia`, `/torneos`, `/coach`, `/admin`, `/a
 
 - **Esquinas duras (`rounded-none` / máximo `2px`):** Estética *Editorial Athletic Brutalism*. Solo los puntos indicadores de estado (`● EN VIVO`) usan `rounded-full`.
 - **Estructura por líneas `1px`:** En vez de sombras difusas, separar módulos con `border border-dome-border` y `divide-y divide-dome-border`.
-- **Escudo Oficial (`logo-infierno-dome.jpg`):** Siempre aplicar clase `.logo-blend` (`mix-blend-mode: lighten`) sobre fondos `#050506` / `#0D0D10` para integrar el escudo sin recuadro negro visible.
+- **Escudos Oficiales (`logo-infierno-dome.jpg` y `logo-pingos-academy.jpg`):**
+  - **Infierno Dome** es la arena matriz (Navbar principal, Hero y sello de sede).
+  - **FC Pingos Academy** (`logo-pingos-academy.jpg`) es la sub-marca oficial del Eje 02 (tarjeta de Cantera en Home, `/academia`, *Pingos Player Card* y Stories 9:16).
+  - Ambos escudos están en fondo negro puro `#000000` y deben usar `.logo-blend` (`mix-blend-mode: lighten`) sobre `#050506` / `#0D0D10` para fundirse sin recuadros.
 - **Superficies especiales:** `.grid-bg` para secciones técnicas (parrilla de clases, torneos) y `.player-card-shell` para la Infierno Player Card y Stories 9:16.
 
 ---

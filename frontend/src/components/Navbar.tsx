@@ -6,7 +6,7 @@ import { useState } from "react";
 
 const navItems = [
   { href: "/clases", label: "01. Clases" },
-  { href: "/academia", label: "02. Academia" },
+  { href: "/academia", label: "02. Pingos Academy" },
   { href: "/torneos", label: "03. Torneos" },
 ];
 

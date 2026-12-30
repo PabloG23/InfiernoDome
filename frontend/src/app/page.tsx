@@ -193,27 +193,40 @@ export default function HomePage() {
               </Link>
             </div>
 
-            {/* EJE 2: ACADEMIA DE FÚTBOL INFANTIL */}
+            {/* EJE 2: FC PINGOS ACADEMY */}
             <div className="bg-dome-bg border border-dome-border hover:border-dome-ember transition-colors flex flex-col justify-between p-6 space-y-6">
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs text-dome-ember font-bold uppercase tracking-widest">
-                    02 // Cantera
+                    02 // Cantera Oficial
                   </span>
                   <Badge variant="steel">Sub-6 a Sub-14</Badge>
                 </div>
 
-                <h3 className="font-display text-3xl sm:text-4xl text-white uppercase">
-                  Academia Infantil
-                </h3>
+                <div className="flex items-center gap-4">
+                  <img
+                    src="/logo-pingos-academy.jpg"
+                    alt="Escudo Oficial FC Pingos Academy"
+                    className="h-16 w-16 object-contain logo-blend shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <h3 className="font-display text-3xl sm:text-4xl text-white uppercase leading-none">
+                      FC Pingos Academy
+                    </h3>
+                    <div className="font-mono text-[10px] text-dome-muted uppercase tracking-widest mt-1">
+                      Sede Oficial: Infierno Dome
+                    </div>
+                  </div>
+                </div>
+
                 <p className="text-sm text-dome-muted leading-relaxed">
-                  Formación deportiva real con control de asistencia diario, partidos externos y la <strong>Infierno Player Card</strong> de evolución para papás.
+                  Formación deportiva real con control de asistencia diario, partidos externos y la <strong>Pingos Player Card</strong> de evolución para papás.
                 </p>
 
                 <div className="player-card-shell p-3.5 flex items-center justify-between gap-3">
                   <div>
                     <div className="font-mono text-[10px] text-dome-ember uppercase font-bold">
-                      Infierno Player Card
+                      Pingos Player Card
                     </div>
                     <div className="font-display text-xl text-white uppercase mt-0.5">
                       RADAR 6 EJES + STORY 9:16
@@ -223,8 +236,8 @@ export default function HomePage() {
                     </div>
                   </div>
                   <img
-                    src="/logo-infierno-dome.jpg"
-                    alt="Infierno Dome"
+                    src="/logo-pingos-academy.jpg"
+                    alt="FC Pingos Academy"
                     className="h-12 w-12 object-contain logo-blend shrink-0"
                   />
                 </div>
@@ -234,7 +247,7 @@ export default function HomePage() {
                 href="/academia"
                 className="min-h-[48px] w-full inline-flex items-center justify-center border border-[#3F3F46] bg-dome-surface hover:border-dome-ember hover:text-dome-ember text-white font-mono text-xs font-bold uppercase tracking-wider transition-colors"
               >
-                Entrar a la Academia →
+                Entrar a FC Pingos Academy →
               </Link>
             </div>
 

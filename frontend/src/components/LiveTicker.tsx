@@ -7,7 +7,7 @@ export function LiveTicker() {
       </span>
       <span className="text-[#52525B]">{"///"}</span>
       <span>
-        ACADEMIA INFANTIL · <strong className="text-white">INSCRIPCIONES ABIERTAS SUB-6 A SUB-14</strong>
+        FC PINGOS ACADEMY · <strong className="text-white">INSCRIPCIONES ABIERTAS SUB-6 A SUB-14</strong>
       </span>
       <span className="text-[#52525B]">{"///"}</span>
       <span>
