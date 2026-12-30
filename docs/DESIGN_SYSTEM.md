@@ -50,7 +50,17 @@ Toda pantalla nueva (`/clases`, `/academia`, `/torneos`, `/coach`, `/admin`, `/a
 
 ---
 
-## 5. Estrategia de Componentes (`src/components/ui/`)
+## 5. Regla Obligatoria de Diseño Responsivo (Celular + Computadora)
+
+**Todo componente y pantalla nueva DEBE diseñarse y probarse tanto para celular (`360px–430px`) como para computadora (`1024px–1440px+`)**:
+- **Mobile-first real:** El 80%+ del tráfico local llega desde Instagram, WhatsApp y códigos QR en celular. Cero desbordamiento horizontal (`overflow-x-hidden` en `body`, `min-w-0` en grids flexibles).
+- **Áreas táctiles cómodas en móvil:** Botones, enlaces de menú móvil y controles de pase de lista (`/coach`) deben tener altura mínima de `44px` (`py-3` / `min-h-[44px]`).
+- **Tipografía y grillas fluidas:** Escalar titulares progresivamente (`text-4xl sm:text-5xl lg:text-7xl`), apilar grillas en 1 columna en móvil (`grid-cols-1 md:grid-cols-2 lg:grid-cols-3`) y envolver tablas anchas en `overflow-x-auto`.
+- **Navegación móvil dedicada:** En `< md` (`768px`), los enlaces del navbar colapsan en un menú desplegable táctil limpio con acceso directo a los 3 ejes y al login/pase QR.
+
+---
+
+## 6. Estrategia de Componentes (`src/components/ui/`)
 
 Se crean **bajo demanda (Just-in-Time)** para evitar sobre-ingeniería:
 - Base inicial: `Button`, `Panel`, `SectionHeader`, `Badge`.
