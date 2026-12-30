@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { useAuth } from "@/context/AuthContext";
 
 const navItems = [
   { href: "/clases", label: "01. Clases" },
@@ -13,11 +14,12 @@ const navItems = [
 export function Navbar() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user, logout } = useAuth();
+  const isStaff = user?.roles.includes("ADMIN") || user?.roles.includes("COACH");
 
   return (
     <header className="sticky top-0 z-30 bg-dome-bg/95 backdrop-blur-md border-b border-dome-border">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
-        {/* Marca Oficial */}
         <Link
           href="/"
           onClick={() => setMenuOpen(false)}
@@ -33,12 +35,11 @@ export function Navbar() {
               INFIERNO <span className="text-dome-ember">DOME</span>
             </div>
             <div className="font-mono text-[10px] text-dome-muted uppercase tracking-widest mt-0.5 hidden sm:block">
-              Funcional · Academia · Torneos
+              Funcional · Pingos Academy · Torneos
             </div>
           </div>
         </Link>
 
-        {/* Navegación Desktop */}
         <nav className="hidden md:flex items-center gap-7 font-mono text-xs uppercase tracking-wider">
           {navItems.map((item) => {
             const active = pathname === item.href || pathname.startsWith(item.href + "/");
@@ -56,24 +57,54 @@ export function Navbar() {
               </Link>
             );
           })}
+          {isStaff && (
+            <Link
+              href="/admin/clases"
+              className={`transition-colors py-1 border-b-2 ${
+                pathname.startsWith("/admin")
+                  ? "text-dome-turf border-dome-turf font-bold"
+                  : "text-dome-turf/80 border-transparent hover:text-dome-turf"
+              }`}
+            >
+              Staff Admin
+            </Link>
+          )}
         </nav>
 
-        {/* Acciones Desktop + Toggle Móvil */}
         <div className="flex items-center gap-2">
-          <Link
-            href="/login"
-            className="hidden sm:inline-flex items-center justify-center px-3.5 py-2 border border-[#3F3F46] bg-dome-surface hover:border-white font-mono text-xs uppercase tracking-wider text-white transition-colors"
-          >
-            Acceso Socios
-          </Link>
-          <Link
-            href="/clases"
-            className="hidden md:inline-flex items-center justify-center px-4 py-2 bg-dome-ember hover:bg-dome-emberBright text-white font-mono text-xs font-bold uppercase tracking-wider transition-colors"
-          >
-            Reservar →
-          </Link>
+          {user ? (
+            <>
+              <Link
+                href="/app"
+                className="hidden sm:inline-flex items-center justify-center px-3.5 py-2 border border-dome-turf bg-dome-turf/15 text-dome-turf font-mono text-xs font-bold uppercase tracking-wider"
+              >
+                Mi Pase QR
+              </Link>
+              <button
+                type="button"
+                onClick={logout}
+                className="hidden md:inline-flex items-center justify-center px-3 py-2 border border-dome-border bg-dome-surface hover:border-white text-dome-muted hover:text-white font-mono text-xs uppercase cursor-pointer"
+              >
+                Salir
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="hidden sm:inline-flex items-center justify-center px-3.5 py-2 border border-[#3F3F46] bg-dome-surface hover:border-white font-mono text-xs uppercase tracking-wider text-white transition-colors"
+              >
+                Acceso Socios
+              </Link>
+              <Link
+                href="/clases"
+                className="hidden md:inline-flex items-center justify-center px-4 py-2 bg-dome-ember hover:bg-dome-emberBright text-white font-mono text-xs font-bold uppercase tracking-wider transition-colors"
+              >
+                Reservar →
+              </Link>
+            </>
+          )}
 
-          {/* Botón Menú Móvil (min 44x44px) */}
           <button
             type="button"
             aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
@@ -86,7 +117,6 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Panel Desplegable Móvil */}
       {menuOpen && (
         <div className="md:hidden border-t border-dome-border bg-dome-bg px-4 py-4 space-y-2">
           <nav className="flex flex-col divide-y divide-dome-border border border-dome-border bg-dome-surface">
@@ -106,23 +136,57 @@ export function Navbar() {
                 </Link>
               );
             })}
+            {isStaff && (
+              <Link
+                href="/admin/clases"
+                onClick={() => setMenuOpen(false)}
+                className="min-h-[48px] px-4 flex items-center justify-between font-mono text-xs uppercase tracking-wider text-dome-turf font-bold"
+              >
+                <span>Staff Admin Clases</span>
+                <span>→</span>
+              </Link>
+            )}
           </nav>
 
           <div className="grid grid-cols-2 gap-2 pt-2">
-            <Link
-              href="/login"
-              onClick={() => setMenuOpen(false)}
-              className="min-h-[44px] flex items-center justify-center border border-[#3F3F46] bg-dome-surface font-mono text-xs uppercase tracking-wider text-white"
-            >
-              Acceso Socios
-            </Link>
-            <Link
-              href="/clases"
-              onClick={() => setMenuOpen(false)}
-              className="min-h-[44px] flex items-center justify-center bg-dome-ember font-mono text-xs font-bold uppercase tracking-wider text-white"
-            >
-              Reservar →
-            </Link>
+            {user ? (
+              <>
+                <Link
+                  href="/app"
+                  onClick={() => setMenuOpen(false)}
+                  className="min-h-[44px] flex items-center justify-center border border-dome-turf bg-dome-turf/15 font-mono text-xs font-bold uppercase text-dome-turf"
+                >
+                  Mi Pase QR
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    logout();
+                    setMenuOpen(false);
+                  }}
+                  className="min-h-[44px] flex items-center justify-center border border-dome-border bg-dome-surface font-mono text-xs uppercase text-dome-muted"
+                >
+                  Cerrar Sesión
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  onClick={() => setMenuOpen(false)}
+                  className="min-h-[44px] flex items-center justify-center border border-[#3F3F46] bg-dome-surface font-mono text-xs uppercase tracking-wider text-white"
+                >
+                  Acceso Socios
+                </Link>
+                <Link
+                  href="/clases"
+                  onClick={() => setMenuOpen(false)}
+                  className="min-h-[44px] flex items-center justify-center bg-dome-ember font-mono text-xs font-bold uppercase tracking-wider text-white"
+                >
+                  Reservar →
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

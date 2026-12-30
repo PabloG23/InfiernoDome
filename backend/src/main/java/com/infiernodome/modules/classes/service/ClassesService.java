@@ -1,0 +1,322 @@
+package com.infiernodome.modules.classes.service;
+
+import com.infiernodome.modules.auth.domain.User;
+import com.infiernodome.modules.auth.persistence.UserRepository;
+import com.infiernodome.modules.classes.domain.*;
+import com.infiernodome.modules.classes.persistence.*;
+import com.infiernodome.shared.exception.ApiException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class ClassesService {
+
+    private final ClassDisciplineRepository disciplineRepo;
+    private final ClassSessionRepository sessionRepo;
+    private final ClassBookingRepository bookingRepo;
+    private final UserRepository userRepo;
+
+    public record DisciplineDTO(UUID id, String slug, String name, String description, String intensityLevel) {
+        public static DisciplineDTO from(ClassDiscipline d) {
+            return new DisciplineDTO(d.getId(), d.getSlug(), d.getName(), d.getDescription(), d.getIntensityLevel());
+        }
+    }
+
+    public record SessionDTO(
+        UUID id,
+        LocalDate sessionDate,
+        Instant startAt,
+        int durationMinutes,
+        String zone,
+        int maxCapacity,
+        int bookedCount,
+        int spotsLeft,
+        SessionStatus status,
+        String disciplineName,
+        String disciplineSlug,
+        String intensityLevel,
+        String coachName
+    ) {}
+
+    public record BookingDTO(
+        UUID id,
+        UUID sessionId,
+        BookingStatus status,
+        Integer waitlistPosition,
+        Instant checkedInAt,
+        SessionDTO session
+    ) {}
+
+    public record RosterItemDTO(
+        UUID bookingId,
+        UUID userId,
+        String fullName,
+        String email,
+        String qrMemberCode,
+        BookingStatus status,
+        Integer waitlistPosition,
+        Instant checkedInAt
+    ) {}
+
+    @Transactional(readOnly = true)
+    public List<DisciplineDTO> listActiveDisciplines() {
+        return disciplineRepo.findByActiveTrueOrderByNameAsc().stream()
+            .map(DisciplineDTO::from)
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<SessionDTO> listSessions(LocalDate from, LocalDate to) {
+        List<ClassSession> sessions = sessionRepo.findBySessionDateBetweenAndStatusOrderByStartAtAsc(
+            from, to, SessionStatus.SCHEDULED
+        );
+        Map<UUID, String> coachNames = resolveCoachNames(sessions);
+        return sessions.stream().map(s -> toSessionDTO(s, coachNames)).toList();
+    }
+
+    @Transactional
+    public BookingDTO bookSession(UUID sessionId, UUID userId) {
+        ClassSession session = sessionRepo.findById(sessionId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Sesión no encontrada."));
+
+        if (session.getStatus() != SessionStatus.SCHEDULED) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Esta sesión ya no acepta reservas.");
+        }
+
+        var existingOpt = bookingRepo.findBySessionIdAndUserId(sessionId, userId);
+        if (existingOpt.isPresent()) {
+            ClassBooking existing = existingOpt.get();
+            if (existing.getStatus() == BookingStatus.CONFIRMED || existing.getStatus() == BookingStatus.CHECKED_IN) {
+                throw new ApiException(HttpStatus.CONFLICT, "Ya tienes un lugar confirmado en esta clase.");
+            }
+            if (existing.getStatus() == BookingStatus.WAITLIST) {
+                throw new ApiException(HttpStatus.CONFLICT, "Ya estás en lista de espera (#" + existing.getWaitlistPosition() + ").");
+            }
+            // Reactivate previously cancelled booking
+            return applyBookingSlot(session, existing);
+        }
+
+        ClassBooking booking = ClassBooking.builder()
+            .session(session)
+            .userId(userId)
+            .build();
+        return applyBookingSlot(session, booking);
+    }
+
+    private BookingDTO applyBookingSlot(ClassSession session, ClassBooking booking) {
+        if (!session.isFull()) {
+            session.setBookedCount(session.getBookedCount() + 1);
+            sessionRepo.saveAndFlush(session); // Triggers @Version optimistic lock check in Postgres
+            booking.setStatus(BookingStatus.CONFIRMED);
+            booking.setWaitlistPosition(null);
+        } else {
+            int nextPos = (int) bookingRepo.countBySessionIdAndStatus(session.getId(), BookingStatus.WAITLIST) + 1;
+            booking.setStatus(BookingStatus.WAITLIST);
+            booking.setWaitlistPosition(nextPos);
+        }
+
+        ClassBooking saved = bookingRepo.save(booking);
+        Map<UUID, String> coachNames = resolveCoachNames(List.of(session));
+        return toBookingDTO(saved, coachNames);
+    }
+
+    @Transactional
+    public void cancelBooking(UUID bookingId, UUID userId) {
+        ClassBooking booking = bookingRepo.findById(bookingId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Reserva no encontrada."));
+
+        if (!booking.getUserId().equals(userId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "No puedes cancelar la reserva de otro socio.");
+        }
+
+        BookingStatus previousStatus = booking.getStatus();
+        if (previousStatus == BookingStatus.CANCELLED) {
+            return;
+        }
+
+        booking.setStatus(BookingStatus.CANCELLED);
+        booking.setWaitlistPosition(null);
+        bookingRepo.save(booking);
+
+        ClassSession session = booking.getSession();
+        if (previousStatus == BookingStatus.CONFIRMED) {
+            // Auto-promote #1 in waitlist if anyone is waiting
+            List<ClassBooking> waitlist = bookingRepo.findBySessionIdAndStatusOrderByWaitlistPositionAsc(
+                session.getId(), BookingStatus.WAITLIST
+            );
+            if (!waitlist.isEmpty()) {
+                ClassBooking promoted = waitlist.get(0);
+                promoted.setStatus(BookingStatus.CONFIRMED);
+                promoted.setWaitlistPosition(null);
+                bookingRepo.save(promoted);
+
+                // Re-index remaining waitlist positions
+                for (int i = 1; i < waitlist.size(); i++) {
+                    waitlist.get(i).setWaitlistPosition(i);
+                    bookingRepo.save(waitlist.get(i));
+                }
+            } else if (session.getBookedCount() > 0) {
+                session.setBookedCount(session.getBookedCount() - 1);
+                sessionRepo.saveAndFlush(session);
+            }
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List<BookingDTO> listMyBookings(UUID userId) {
+        List<ClassBooking> bookings = bookingRepo.findByUserIdAndStatusInOrderBySessionStartAtAsc(
+            userId, List.of(BookingStatus.CONFIRMED, BookingStatus.WAITLIST, BookingStatus.CHECKED_IN)
+        );
+        List<ClassSession> sessions = bookings.stream().map(ClassBooking::getSession).toList();
+        Map<UUID, String> coachNames = resolveCoachNames(sessions);
+        return bookings.stream().map(b -> toBookingDTO(b, coachNames)).toList();
+    }
+
+    @Transactional
+    public DisciplineDTO createDiscipline(String slug, String name, String description, String intensityLevel) {
+        if (disciplineRepo.findBySlug(slug).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Ya existe una disciplina con ese slug.");
+        }
+        ClassDiscipline saved = disciplineRepo.save(ClassDiscipline.builder()
+            .slug(slug.trim().toLowerCase())
+            .name(name.trim())
+            .description(description)
+            .intensityLevel(intensityLevel == null || intensityLevel.isBlank() ? "TODOS" : intensityLevel.toUpperCase())
+            .active(true)
+            .build());
+        return DisciplineDTO.from(saved);
+    }
+
+    @Transactional
+    public SessionDTO createSession(
+            UUID disciplineId, UUID coachUserId, LocalDate sessionDate,
+            Instant startAt, int durationMinutes, String zone, int maxCapacity) {
+        ClassDiscipline discipline = disciplineRepo.findById(disciplineId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Disciplina no encontrada."));
+
+        ClassSession saved = sessionRepo.save(ClassSession.builder()
+            .discipline(discipline)
+            .coachUserId(coachUserId)
+            .sessionDate(sessionDate)
+            .startAt(startAt)
+            .durationMinutes(durationMinutes)
+            .zone(zone)
+            .maxCapacity(maxCapacity)
+            .bookedCount(0)
+            .status(SessionStatus.SCHEDULED)
+            .build());
+
+        Map<UUID, String> coachNames = resolveCoachNames(List.of(saved));
+        return toSessionDTO(saved, coachNames);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RosterItemDTO> getSessionRoster(UUID sessionId) {
+        List<ClassBooking> bookings = bookingRepo.findBySessionIdOrderByCreatedAtAsc(sessionId);
+        List<UUID> userIds = bookings.stream().map(ClassBooking::getUserId).distinct().toList();
+        Map<UUID, User> users = userRepo.findAllById(userIds).stream()
+            .collect(Collectors.toMap(User::getId, u -> u));
+
+        return bookings.stream()
+            .filter(b -> b.getStatus() != BookingStatus.CANCELLED)
+            .map(b -> {
+                User u = users.get(b.getUserId());
+                return new RosterItemDTO(
+                    b.getId(),
+                    b.getUserId(),
+                    u != null ? u.getFullName() : "Socio",
+                    u != null ? u.getEmail() : "",
+                    u != null ? u.getQrMemberCode() : "",
+                    b.getStatus(),
+                    b.getWaitlistPosition(),
+                    b.getCheckedInAt()
+                );
+            })
+            .toList();
+    }
+
+    @Transactional
+    public RosterItemDTO checkInByQrOrBooking(UUID sessionId, String qrMemberCode, UUID bookingId) {
+        ClassBooking booking;
+        if (bookingId != null) {
+            booking = bookingRepo.findById(bookingId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Reserva no encontrada."));
+        } else if (qrMemberCode != null && !qrMemberCode.isBlank()) {
+            User user = userRepo.findByQrMemberCode(qrMemberCode.trim())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Código QR no corresponde a ningún socio."));
+            booking = bookingRepo.findBySessionIdAndUserId(sessionId, user.getId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "El socio no tiene reserva en esta sesión."));
+        } else {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Envía qrMemberCode o bookingId para registrar asistencia.");
+        }
+
+        if (!booking.getSession().getId().equals(sessionId)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "La reserva no pertenece a esta sesión.");
+        }
+        if (booking.getStatus() != BookingStatus.CONFIRMED && booking.getStatus() != BookingStatus.CHECKED_IN) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Solo reservas confirmadas pueden hacer check-in.");
+        }
+
+        booking.setStatus(BookingStatus.CHECKED_IN);
+        booking.setCheckedInAt(Instant.now());
+        bookingRepo.save(booking);
+
+        User u = userRepo.findById(booking.getUserId()).orElse(null);
+        return new RosterItemDTO(
+            booking.getId(), booking.getUserId(),
+            u != null ? u.getFullName() : "Socio",
+            u != null ? u.getEmail() : "",
+            u != null ? u.getQrMemberCode() : "",
+            booking.getStatus(), booking.getWaitlistPosition(), booking.getCheckedInAt()
+        );
+    }
+
+    private Map<UUID, String> resolveCoachNames(List<ClassSession> sessions) {
+        List<UUID> ids = sessions.stream()
+            .map(ClassSession::getCoachUserId)
+            .filter(id -> id != null)
+            .distinct()
+            .toList();
+        return userRepo.findAllById(ids).stream()
+            .collect(Collectors.toMap(User::getId, User::getFullName));
+    }
+
+    private SessionDTO toSessionDTO(ClassSession s, Map<UUID, String> coachNames) {
+        return new SessionDTO(
+            s.getId(),
+            s.getSessionDate(),
+            s.getStartAt(),
+            s.getDurationMinutes(),
+            s.getZone(),
+            s.getMaxCapacity(),
+            s.getBookedCount(),
+            Math.max(0, s.getMaxCapacity() - s.getBookedCount()),
+            s.getStatus(),
+            s.getDiscipline().getName(),
+            s.getDiscipline().getSlug(),
+            s.getDiscipline().getIntensityLevel(),
+            s.getCoachUserId() != null ? coachNames.getOrDefault(s.getCoachUserId(), "Staff Infierno") : "Staff Infierno"
+        );
+    }
+
+    private BookingDTO toBookingDTO(ClassBooking b, Map<UUID, String> coachNames) {
+        return new BookingDTO(
+            b.getId(),
+            b.getSession().getId(),
+            b.getStatus(),
+            b.getWaitlistPosition(),
+            b.getCheckedInAt(),
+            toSessionDTO(b.getSession(), coachNames)
+        );
+    }
+}
