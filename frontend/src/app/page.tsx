@@ -24,9 +24,9 @@ export default function HomePage() {
             <div className="lg:col-span-7 space-y-5">
               <div className="flex items-center gap-4">
                 <img
-                  src="/logo-infierno-dome.jpg"
+                  src="/logo-infierno-dome.png"
                   alt="Escudo Oficial Infierno Dome"
-                  className="h-20 w-20 sm:h-28 sm:w-28 object-contain logo-blend shrink-0"
+                  className="h-20 w-20 sm:h-28 sm:w-28 object-contain shrink-0"
                 />
                 <div className="font-mono text-xs uppercase tracking-widest">
                   <div className="text-dome-ember font-bold">ARENA OFICIAL</div>
@@ -37,7 +37,7 @@ export default function HomePage() {
               </div>
 
               <h1 className="font-display text-5xl sm:text-7xl lg:text-[6.2rem] leading-[0.92] text-white uppercase">
-                BIENVENIDO
+                ENTRA
                 <br />
                 AL <span className="text-dome-ember">INFIERNO.</span>
               </h1>
@@ -205,9 +205,9 @@ export default function HomePage() {
 
                 <div className="flex items-center gap-4">
                   <img
-                    src="/logo-pingos-academy.jpg"
+                    src="/logo-pingos-academy.png"
                     alt="Escudo Oficial FC Pingos Academy"
-                    className="h-16 w-16 object-contain logo-blend shrink-0"
+                    className="h-16 w-16 object-contain shrink-0"
                   />
                   <div className="min-w-0">
                     <h3 className="font-display text-3xl sm:text-4xl text-white uppercase leading-none">
@@ -236,9 +236,9 @@ export default function HomePage() {
                     </div>
                   </div>
                   <img
-                    src="/logo-pingos-academy.jpg"
+                    src="/logo-pingos-academy.png"
                     alt="FC Pingos Academy"
-                    className="h-12 w-12 object-contain logo-blend shrink-0"
+                    className="h-12 w-12 object-contain shrink-0"
                   />
                 </div>
               </div>

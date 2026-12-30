@@ -24,9 +24,9 @@ export function Navbar() {
           className="flex items-center gap-3 min-w-0"
         >
           <img
-            src="/logo-infierno-dome.jpg"
+            src="/logo-infierno-dome.png"
             alt="Infierno Dome Logo Oficial"
-            className="h-11 w-11 sm:h-14 sm:w-14 object-contain logo-blend shrink-0"
+            className="h-11 w-11 sm:h-14 sm:w-14 object-contain shrink-0"
           />
           <div className="min-w-0">
             <div className="font-display text-xl sm:text-2xl leading-none tracking-wider text-white uppercase truncate">

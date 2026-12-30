@@ -11,9 +11,9 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#050506",
     icons: [
       {
-        src: "/logo-infierno-dome.jpg",
+        src: "/logo-infierno-dome.png",
         sizes: "512x512",
-        type: "image/jpeg",
+        type: "image/png",
       },
     ],
   };

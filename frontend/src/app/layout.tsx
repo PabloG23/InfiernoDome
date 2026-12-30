@@ -27,8 +27,8 @@ export const metadata: Metadata = {
   description:
     "Centro deportivo de alto rendimiento: Clases funcionales con cupo controlado, Academia de Fútbol Infantil con evolución real y Torneos Nocturnos.",
   icons: {
-    icon: "/logo-infierno-dome.jpg",
-    apple: "/logo-infierno-dome.jpg",
+    icon: "/logo-infierno-dome.png",
+    apple: "/logo-infierno-dome.png",
   },
 };
 
@@ -54,9 +54,9 @@ export default function RootLayout({
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 font-mono text-xs text-[#71717A]">
             <div className="flex items-center gap-3">
               <img
-                src="/logo-infierno-dome.jpg"
+                src="/logo-infierno-dome.png"
                 alt="Infierno Dome"
-                className="h-9 w-9 object-contain logo-blend"
+                className="h-9 w-9 object-contain"
               />
               <span>
                 <strong className="text-white">INFIERNO DOME</strong> · CENTRO DEPORTIVO INTEGRAL

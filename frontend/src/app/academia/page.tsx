@@ -6,9 +6,9 @@ export default function AcademiaPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-dome-border pb-6">
         <div className="flex items-center gap-4 sm:gap-5">
           <img
-            src="/logo-pingos-academy.jpg"
+            src="/logo-pingos-academy.png"
             alt="Escudo Oficial FC Pingos Academy"
-            className="h-20 w-20 sm:h-24 sm:w-24 object-contain logo-blend shrink-0"
+            className="h-20 w-20 sm:h-24 sm:w-24 object-contain shrink-0"
           />
           <div className="space-y-1.5">
             <div className="font-mono text-xs uppercase tracking-widest text-dome-ember font-bold">
