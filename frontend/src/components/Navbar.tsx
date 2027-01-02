@@ -7,6 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 
 const navItems = [
   { href: "/clases", label: "01. Clases" },
+  { href: "/planes", label: "Planes" },
   { href: "/academia", label: "02. Pingos Academy" },
   { href: "/torneos", label: "03. Torneos" },
 ];
@@ -58,16 +59,30 @@ export function Navbar() {
             );
           })}
           {isStaff && (
-            <Link
-              href="/admin/clases"
-              className={`transition-colors py-1 border-b-2 ${
-                pathname.startsWith("/admin")
-                  ? "text-dome-turf border-dome-turf font-bold"
-                  : "text-dome-turf/80 border-transparent hover:text-dome-turf"
-              }`}
-            >
-              Staff Admin
-            </Link>
+            <>
+              <Link
+                href="/admin/clases"
+                className={`transition-colors py-1 border-b-2 ${
+                  pathname.startsWith("/admin/clases")
+                    ? "text-dome-turf border-dome-turf font-bold"
+                    : "text-dome-turf/80 border-transparent hover:text-dome-turf"
+                }`}
+              >
+                Admin Clases
+              </Link>
+              {user?.roles.includes("ADMIN") && (
+                <Link
+                  href="/admin/caja"
+                  className={`transition-colors py-1 border-b-2 ${
+                    pathname.startsWith("/admin/caja")
+                      ? "text-dome-turf border-dome-turf font-bold"
+                      : "text-dome-turf/80 border-transparent hover:text-dome-turf"
+                  }`}
+                >
+                  Caja
+                </Link>
+              )}
+            </>
           )}
         </nav>
 
@@ -137,14 +152,26 @@ export function Navbar() {
               );
             })}
             {isStaff && (
-              <Link
-                href="/admin/clases"
-                onClick={() => setMenuOpen(false)}
-                className="min-h-[48px] px-4 flex items-center justify-between font-mono text-xs uppercase tracking-wider text-dome-turf font-bold"
-              >
-                <span>Staff Admin Clases</span>
-                <span>→</span>
-              </Link>
+              <>
+                <Link
+                  href="/admin/clases"
+                  onClick={() => setMenuOpen(false)}
+                  className="min-h-[48px] px-4 flex items-center justify-between font-mono text-xs uppercase tracking-wider text-dome-turf font-bold"
+                >
+                  <span>Admin Clases</span>
+                  <span>→</span>
+                </Link>
+                {user?.roles.includes("ADMIN") && (
+                  <Link
+                    href="/admin/caja"
+                    onClick={() => setMenuOpen(false)}
+                    className="min-h-[48px] px-4 flex items-center justify-between font-mono text-xs uppercase tracking-wider text-dome-turf font-bold"
+                  >
+                    <span>Caja Recepción</span>
+                    <span>→</span>
+                  </Link>
+                )}
+              </>
             )}
           </nav>
 

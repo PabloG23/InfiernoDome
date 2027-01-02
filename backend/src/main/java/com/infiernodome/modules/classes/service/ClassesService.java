@@ -2,6 +2,7 @@ package com.infiernodome.modules.classes.service;
 
 import com.infiernodome.modules.auth.domain.User;
 import com.infiernodome.modules.auth.persistence.UserRepository;
+import com.infiernodome.modules.billing.service.BillingService;
 import com.infiernodome.modules.classes.domain.*;
 import com.infiernodome.modules.classes.persistence.*;
 import com.infiernodome.shared.exception.ApiException;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,6 +27,7 @@ public class ClassesService {
     private final ClassSessionRepository sessionRepo;
     private final ClassBookingRepository bookingRepo;
     private final UserRepository userRepo;
+    private final BillingService billingService;
 
     public record DisciplineDTO(UUID id, String slug, String name, String description, String intensityLevel) {
         public static DisciplineDTO from(ClassDiscipline d) {
@@ -54,6 +57,7 @@ public class ClassesService {
         BookingStatus status,
         Integer waitlistPosition,
         Instant checkedInAt,
+        boolean trial,
         SessionDTO session
     ) {}
 
@@ -93,6 +97,24 @@ public class ClassesService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Esta sesión ya no acepta reservas.");
         }
 
+        User user = userRepo.findById(userId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Usuario no encontrado."));
+
+        // Regla de negocio: requiere membresía activa para esa disciplina o usar su 1 clase muestra gratis
+        boolean hasPlan = billingService.hasActiveAccessForDiscipline(userId, session.getDiscipline().getId());
+        boolean usingTrial = false;
+        if (!hasPlan) {
+            if (!user.isTrialClassUsed()) {
+                usingTrial = true;
+            } else {
+                throw new ApiException(
+                    HttpStatus.PAYMENT_REQUIRED,
+                    "Necesitas una mensualidad activa de " + session.getDiscipline().getName()
+                        + " para reservar (tu clase muestra gratis ya fue utilizada)."
+                );
+            }
+        }
+
         var existingOpt = bookingRepo.findBySessionIdAndUserId(sessionId, userId);
         if (existingOpt.isPresent()) {
             ClassBooking existing = existingOpt.get();
@@ -102,14 +124,23 @@ public class ClassesService {
             if (existing.getStatus() == BookingStatus.WAITLIST) {
                 throw new ApiException(HttpStatus.CONFLICT, "Ya estás en lista de espera (#" + existing.getWaitlistPosition() + ").");
             }
-            // Reactivate previously cancelled booking
+            existing.setTrial(usingTrial);
+            if (usingTrial) {
+                user.setTrialClassUsed(true);
+                userRepo.save(user);
+            }
             return applyBookingSlot(session, existing);
         }
 
         ClassBooking booking = ClassBooking.builder()
             .session(session)
             .userId(userId)
+            .isTrial(usingTrial)
             .build();
+        if (usingTrial) {
+            user.setTrialClassUsed(true);
+            userRepo.save(user);
+        }
         return applyBookingSlot(session, booking);
     }
 
@@ -144,11 +175,28 @@ public class ClassesService {
             return;
         }
 
+        // Regla confirmada: cancelar únicamente hasta 2 horas antes del inicio de la clase
+        ClassSession session = booking.getSession();
+        Instant cancelDeadline = session.getStartAt().minus(2, ChronoUnit.HOURS);
+        if (Instant.now().isAfter(cancelDeadline)) {
+            throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "Solo puedes cancelar hasta 2 horas antes del inicio de la clase."
+            );
+        }
+
+        // Si cancela a tiempo su clase muestra gratis, le devolvemos su derecho de clase muestra
+        if (booking.isTrial()) {
+            userRepo.findById(userId).ifPresent(u -> {
+                u.setTrialClassUsed(false);
+                userRepo.save(u);
+            });
+        }
+
         booking.setStatus(BookingStatus.CANCELLED);
         booking.setWaitlistPosition(null);
         bookingRepo.save(booking);
 
-        ClassSession session = booking.getSession();
         if (previousStatus == BookingStatus.CONFIRMED) {
             // Auto-promote #1 in waitlist if anyone is waiting
             List<ClassBooking> waitlist = bookingRepo.findBySessionIdAndStatusOrderByWaitlistPositionAsc(
@@ -316,6 +364,7 @@ public class ClassesService {
             b.getStatus(),
             b.getWaitlistPosition(),
             b.getCheckedInAt(),
+            b.isTrial(),
             toSessionDTO(b.getSession(), coachNames)
         );
     }

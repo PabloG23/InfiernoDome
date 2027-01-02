@@ -40,6 +40,10 @@ public class ClassBooking {
     @Column(name = "checked_in_at")
     private Instant checkedInAt;
 
+    @Column(name = "is_trial", nullable = false)
+    @Builder.Default
+    private boolean isTrial = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     @Builder.Default
     private Instant createdAt = Instant.now();

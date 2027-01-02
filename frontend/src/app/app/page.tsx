@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { apiFetch, type BookingDTO } from "@/lib/api";
+import { apiFetch, type BookingDTO, type SubscriptionDTO } from "@/lib/api";
 import { Badge, Button, Panel, SectionHeader } from "@/components/ui";
 
 function formatDateTime(iso: string) {
@@ -22,16 +22,22 @@ export default function MemberAppPage() {
   const router = useRouter();
   const { user, token, loading } = useAuth();
   const [bookings, setBookings] = useState<BookingDTO[]>([]);
+  const [subscriptions, setSubscriptions] = useState<SubscriptionDTO[]>([]);
   const [fetching, setFetching] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
 
   const loadBookings = useCallback(async () => {
     if (!token) return;
     setFetching(true);
     try {
-      const list = await apiFetch<BookingDTO[]>("/api/classes/my-bookings", { token });
-      setBookings(list);
+      const [bList, sList] = await Promise.all([
+        apiFetch<BookingDTO[]>("/api/classes/my-bookings", { token }),
+        apiFetch<SubscriptionDTO[]>("/api/billing/my-subscriptions", { token }),
+      ]);
+      setBookings(bList);
+      setSubscriptions(sList);
     } finally {
       setFetching(false);
     }
@@ -49,6 +55,7 @@ export default function MemberAppPage() {
     if (!token) return;
     setBusyId(bookingId);
     setMsg(null);
+    setErr(null);
     try {
       await apiFetch<void>(`/api/classes/bookings/${bookingId}`, {
         method: "DELETE",
@@ -56,6 +63,8 @@ export default function MemberAppPage() {
       });
       setMsg("Reserva cancelada. Si había alguien en lista de espera, fue promovido automáticamente.");
       await loadBookings();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "No se pudo cancelar.");
     } finally {
       setBusyId(null);
     }
@@ -88,6 +97,11 @@ export default function MemberAppPage() {
       {msg && (
         <div className="p-3.5 border-l-4 border-dome-turf bg-dome-surface border-y border-r border-dome-border font-mono text-xs text-white">
           {msg}
+        </div>
+      )}
+      {err && (
+        <div className="p-3.5 border-l-4 border-dome-ember bg-dome-surface border-y border-r border-dome-border font-mono text-xs text-dome-ember">
+          {err}
         </div>
       )}
 
@@ -137,10 +151,50 @@ export default function MemberAppPage() {
           </div>
         </Panel>
 
-        {/* MIS RESERVAS ACTIVAS */}
-        <div className="lg:col-span-7 space-y-4">
+        {/* MIS RESERVAS Y MEMBRESÍAS ACTIVAS */}
+        <div className="lg:col-span-7 space-y-6">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-xs uppercase text-dome-muted font-bold">
+                Mis Mensualidades ({subscriptions.length})
+              </span>
+              <Link href="/planes" className="font-mono text-xs text-dome-ember uppercase font-bold hover:underline">
+                Activar / Agregar Actividad →
+              </Link>
+            </div>
+            {subscriptions.length === 0 ? (
+              <Panel variant="surface" className="flex flex-wrap items-center justify-between gap-3">
+                <span className="font-mono text-xs text-dome-muted">
+                  {user.trialClassUsed
+                    ? "Sin mensualidades activas."
+                    : "Aún tienes 1 Clase Muestra Gratis disponible."}
+                </span>
+                <Link href="/planes" className="font-mono text-xs text-white underline uppercase">
+                  Ver Planes
+                </Link>
+              </Panel>
+            ) : (
+              <div className="border border-dome-border bg-dome-surface divide-y divide-dome-border">
+                {subscriptions.map((s) => (
+                  <div key={s.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="font-display text-xl text-white uppercase">{s.planName}</div>
+                      <div className="font-mono text-xs text-dome-muted">
+                        Día de corte: <strong className="text-white">{s.billingAnchorDay}</strong> de cada mes · Vigente hasta <strong className="text-white">{s.currentPeriodEnd}</strong>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={s.status === "ACTIVE" ? "turf" : "ember"}>{s.status}</Badge>
+                      <Badge variant="steel">{s.autoRenew ? "AUTO TARJETA" : "SPEI / MANUAL"}</Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="font-mono text-xs uppercase text-dome-muted font-bold">
-            Mis Próximas Clases ({bookings.length})
+            Mis Próximas Clases ({bookings.length}) · Cancelación hasta 2 hrs antes
           </div>
 
           {fetching ? (

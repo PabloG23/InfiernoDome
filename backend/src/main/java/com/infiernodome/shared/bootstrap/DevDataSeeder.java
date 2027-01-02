@@ -3,6 +3,8 @@ package com.infiernodome.shared.bootstrap;
 import com.infiernodome.modules.auth.domain.Role;
 import com.infiernodome.modules.auth.domain.User;
 import com.infiernodome.modules.auth.persistence.UserRepository;
+import com.infiernodome.modules.billing.domain.Plan;
+import com.infiernodome.modules.billing.persistence.PlanRepository;
 import com.infiernodome.modules.classes.domain.ClassDiscipline;
 import com.infiernodome.modules.classes.domain.ClassSession;
 import com.infiernodome.modules.classes.domain.SessionStatus;
@@ -15,6 +17,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -30,6 +33,7 @@ public class DevDataSeeder implements CommandLineRunner {
     private final PasswordEncoder passwordEncoder;
     private final ClassDisciplineRepository disciplineRepo;
     private final ClassSessionRepository sessionRepo;
+    private final PlanRepository planRepo;
 
     @Override
     public void run(String... args) {
@@ -73,6 +77,34 @@ public class DevDataSeeder implements CommandLineRunner {
                 seedSession(strength, admin, date, LocalTime.of(20, 0), "Zona Rack", 16, d == 0 ? 11 : 4, mx);
             }
             log.info("DevDataSeeder: seeded default users, 4 disciplines, and 12 class sessions.");
+        }
+
+        if (planRepo.count() == 0) {
+            disciplineRepo.findBySlug("cross-infierno-hiit").ifPresent(d ->
+                planRepo.save(Plan.builder()
+                    .vertical("CLASSES").disciplineId(d.getId())
+                    .name("Mensualidad Cross-Infierno HIIT")
+                    .description("Acceso mensual ilimitado a todas las sesiones de Cross-Infierno HIIT. Fecha de corte individual.")
+                    .billingType("MONTHLY").priceMxn(new BigDecimal("1200.00")).build()));
+            disciplineRepo.findBySlug("engine-box").ifPresent(d ->
+                planRepo.save(Plan.builder()
+                    .vertical("CLASSES").disciplineId(d.getId())
+                    .name("Mensualidad Engine & Box")
+                    .description("Acceso mensual ilimitado a Engine & Box. Fecha de corte individual.")
+                    .billingType("MONTHLY").priceMxn(new BigDecimal("1100.00")).build()));
+            disciplineRepo.findBySlug("hyrox-conditioning").ifPresent(d ->
+                planRepo.save(Plan.builder()
+                    .vertical("CLASSES").disciplineId(d.getId())
+                    .name("Mensualidad HYROX Conditioning")
+                    .description("Acceso mensual ilimitado a HYROX Conditioning. Fecha de corte individual.")
+                    .billingType("MONTHLY").priceMxn(new BigDecimal("1350.00")).build()));
+            disciplineRepo.findBySlug("fuerza-potencia").ifPresent(d ->
+                planRepo.save(Plan.builder()
+                    .vertical("CLASSES").disciplineId(d.getId())
+                    .name("Mensualidad Fuerza & Potencia")
+                    .description("Acceso mensual ilimitado a Fuerza & Potencia. Fecha de corte individual.")
+                    .billingType("MONTHLY").priceMxn(new BigDecimal("1050.00")).build()));
+            log.info("DevDataSeeder: seeded 4 per-discipline monthly plans.");
         }
     }
 

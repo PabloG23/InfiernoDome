@@ -43,6 +43,10 @@ public class User {
     @Builder.Default
     private boolean active = true;
 
+    @Column(name = "trial_class_used", nullable = false)
+    @Builder.Default
+    private boolean trialClassUsed = false;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
     @Enumerated(EnumType.STRING)

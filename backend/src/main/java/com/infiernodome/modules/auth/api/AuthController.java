@@ -46,12 +46,14 @@ public class AuthController {
         String email,
         String phoneWhatsapp,
         String qrMemberCode,
+        boolean trialClassUsed,
         Set<Role> roles
     ) {
         public static UserProfileDTO from(User u) {
             return new UserProfileDTO(
                 u.getId(), u.getFullName(), u.getEmail(),
-                u.getPhoneWhatsapp(), u.getQrMemberCode(), u.getRoles()
+                u.getPhoneWhatsapp(), u.getQrMemberCode(),
+                u.isTrialClassUsed(), u.getRoles()
             );
         }
     }

@@ -9,6 +9,7 @@ export interface UserProfile {
   email: string;
   phoneWhatsapp?: string | null;
   qrMemberCode: string;
+  trialClassUsed: boolean;
   roles: UserRole[];
 }
 
@@ -47,7 +48,50 @@ export interface BookingDTO {
   status: "CONFIRMED" | "WAITLIST" | "CANCELLED" | "CHECKED_IN" | "NO_SHOW";
   waitlistPosition: number | null;
   checkedInAt: string | null;
+  trial: boolean;
   session: SessionDTO;
+}
+
+export interface PlanDTO {
+  id: string;
+  vertical: "CLASSES" | "ACADEMY";
+  disciplineId: string | null;
+  name: string;
+  description: string | null;
+  billingType: string;
+  priceMxn: number;
+  includedCredits: number | null;
+}
+
+export interface SubscriptionDTO {
+  id: string;
+  planId: string;
+  planName: string;
+  disciplineId: string | null;
+  status: string;
+  billingAnchorDay: number;
+  autoRenew: boolean;
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+}
+
+export interface InvoiceDTO {
+  id: string;
+  userId: string;
+  userFullName: string;
+  userEmail: string;
+  concept: string;
+  amountMxn: number;
+  dueDate: string;
+  status: string;
+  paymentMethod: string | null;
+  paidAt: string | null;
+}
+
+export interface CheckoutResponse {
+  checkoutUrl: string;
+  invoiceId: string;
+  mode: string;
 }
 
 export interface RosterItemDTO {

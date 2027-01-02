@@ -136,6 +136,15 @@ export default function ClasesPage() {
           }
         />
 
+        {user && !user.trialClassUsed && (
+          <div className="p-3.5 border-l-4 border-dome-turf bg-dome-surface border-y border-r border-dome-border font-mono text-xs text-white flex flex-wrap items-center justify-between gap-2">
+            <span>Tienes <strong>1 CLASE MUESTRA GRATIS</strong> disponible para probar cualquier disciplina.</span>
+            <Link href="/planes" className="text-dome-turf font-bold uppercase underline">
+              Ver Planes →
+            </Link>
+          </div>
+        )}
+
         {feedback && (
           <div className="p-4 border-l-4 border-dome-turf bg-dome-surface border-y border-r border-dome-border font-mono text-xs text-white flex flex-wrap items-center justify-between gap-3">
             <span>{feedback}</span>
@@ -146,14 +155,17 @@ export default function ClasesPage() {
         )}
 
         {error && (
-          <Panel variant="surface" className="border-dome-ember space-y-2">
+          <Panel variant="surface" className="border-dome-ember space-y-2.5">
             <div className="font-mono text-xs text-dome-ember font-bold uppercase">
-              Aviso de Conexión / Reserva
+              Aviso de Reserva / Membresía
             </div>
             <p className="text-xs sm:text-sm text-dome-steel">{error}</p>
-            <p className="font-mono text-[11px] text-dome-muted">
-              Asegúrate de tener Postgres (<code className="text-white">docker compose up -d</code>) y Spring Boot corriendo en <code className="text-white">localhost:8081</code>.
-            </p>
+            <Link
+              href="/planes"
+              className="min-h-[40px] px-4 py-2 inline-flex items-center bg-dome-ember text-white font-mono text-xs font-bold uppercase"
+            >
+              Ver Planes y Activar Mensualidad →
+            </Link>
           </Panel>
         )}
 
