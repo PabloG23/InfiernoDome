@@ -10,7 +10,7 @@ import {
   type SessionDTO,
   type TemplateDTO,
 } from "@/lib/api";
-import { Badge, Button, Panel, SectionHeader, Toast } from "@/components/ui";
+import { Badge, Button, CreatableSelect, Panel, SectionHeader, Toast } from "@/components/ui";
 
 const DAYS = [
   { v: 1, label: "Lunes" },
@@ -216,6 +216,36 @@ export default function AdminClasesPage() {
     }
   }
 
+  async function handleQuickCreateDiscipline(name: string) {
+    if (!token || !isAdmin) return null;
+    setErr(null);
+    try {
+      const slug = name
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      const created = await apiFetch<DisciplineDTO>("/api/admin/classes/disciplines", {
+        method: "POST",
+        token,
+        body: JSON.stringify({
+          slug,
+          name: name.trim().toUpperCase(),
+          description: "",
+        }),
+      });
+      setDisciplines((prev) =>
+        [...prev, created].sort((a, b) => a.name.localeCompare(b.name))
+      );
+      setMsg(`Disciplina "${created.name}" creada y seleccionada.`);
+      return { id: created.id, label: created.name };
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "No se pudo crear la disciplina.");
+      return null;
+    }
+  }
+
   async function handleCreateDiscipline(e: FormEvent) {
     e.preventDefault();
     if (!token) return;
@@ -309,15 +339,17 @@ export default function AdminClasesPage() {
             <form onSubmit={handleCreateSession} noValidate className="space-y-3.5">
               <div className="space-y-1">
                 <label className="block font-mono text-xs uppercase text-dome-muted">Disciplina</label>
-                <select
+                <CreatableSelect
+                  options={disciplines
+                    .filter((d) => d.active !== false)
+                    .map((d) => ({ id: d.id, label: d.name }))}
                   value={disciplineId}
-                  onChange={(e) => setDisciplineId(e.target.value)}
-                  className="w-full min-h-[44px] px-3 bg-dome-bg border border-dome-border text-sm text-white"
-                >
-                  {disciplines.filter((d) => d.active !== false).map((d) => (
-                    <option key={d.id} value={d.id}>{d.name}</option>
-                  ))}
-                </select>
+                  onChange={setDisciplineId}
+                  onCreate={isAdmin ? handleQuickCreateDiscipline : undefined}
+                  placeholder="Selecciona una disciplina"
+                  searchPlaceholder="Buscar o crear disciplina..."
+                  createLabelPrefix="Crear disciplina"
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
@@ -419,11 +451,17 @@ export default function AdminClasesPage() {
               <form onSubmit={handleCreateTemplate} noValidate className="space-y-3.5">
                 <div className="space-y-1">
                   <label className="block font-mono text-xs uppercase text-dome-muted">Disciplina</label>
-                  <select value={disciplineId} onChange={(e) => setDisciplineId(e.target.value)} className="w-full min-h-[44px] px-3 bg-dome-bg border border-dome-border text-sm text-white">
-                    {disciplines.filter((d) => d.active !== false).map((d) => (
-                      <option key={d.id} value={d.id}>{d.name}</option>
-                    ))}
-                  </select>
+                  <CreatableSelect
+                    options={disciplines
+                      .filter((d) => d.active !== false)
+                      .map((d) => ({ id: d.id, label: d.name }))}
+                    value={disciplineId}
+                    onChange={setDisciplineId}
+                    onCreate={isAdmin ? handleQuickCreateDiscipline : undefined}
+                    placeholder="Selecciona una disciplina"
+                    searchPlaceholder="Buscar o crear disciplina..."
+                    createLabelPrefix="Crear disciplina"
+                  />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
