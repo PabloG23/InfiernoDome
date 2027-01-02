@@ -82,7 +82,7 @@ public class CloudflareR2StorageAdapter implements MediaStoragePort {
 
     private void ensureConfigured() {
         if (!isConfigured()) {
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Cloudflare R2 no está configurado en las variables de entorno.");
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "La carga de imágenes no está disponible en este momento.");
         }
     }
 

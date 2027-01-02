@@ -34,12 +34,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
-        String msg = ex.getBindingResult().getFieldErrors().stream()
-            .findFirst()
-            .map(e -> e.getField() + ": " + e.getDefaultMessage())
-            .orElse("Datos inválidos");
         return ResponseEntity.badRequest().body(Map.of(
-            "error", msg,
+            "error", "Revisa los datos ingresados, faltan campos obligatorios o tienen formato inválido.",
             "status", 400,
             "timestamp", Instant.now().toString()
         ));

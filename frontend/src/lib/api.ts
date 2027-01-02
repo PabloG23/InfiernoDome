@@ -155,7 +155,7 @@ export async function apiFetch<T>(
 
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new Error(data?.error || `Error de servidor (${res.status})`);
+    throw new Error(data?.error || "Ocurrió un problema al procesar tu solicitud. Intenta nuevamente.");
   }
   return data as T;
 }

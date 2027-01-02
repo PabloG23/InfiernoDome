@@ -370,7 +370,7 @@ public class ClassesService {
     @Transactional
     public DisciplineDTO createDiscipline(String slug, String name, String description) {
         if (disciplineRepo.findBySlug(slug).isPresent()) {
-            throw new ApiException(HttpStatus.CONFLICT, "Ya existe una disciplina con ese slug.");
+            throw new ApiException(HttpStatus.CONFLICT, "Ya existe una disciplina registrada con ese nombre.");
         }
         ClassDiscipline saved = disciplineRepo.save(ClassDiscipline.builder()
             .slug(slug.trim().toLowerCase())
@@ -441,14 +441,14 @@ public class ClassesService {
             booking = bookingRepo.findBySessionIdAndUserId(sessionId, user.getId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "El socio no tiene reserva en esta sesión."));
         } else {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Envía qrMemberCode o bookingId para registrar asistencia.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Escanea el código QR del socio o selecciona un inscrito para registrar asistencia.");
         }
 
         if (!booking.getSession().getId().equals(sessionId)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "La reserva no pertenece a esta sesión.");
         }
         if (booking.getStatus() != BookingStatus.CONFIRMED && booking.getStatus() != BookingStatus.CHECKED_IN) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Solo reservas confirmadas pueden hacer check-in.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Solo los socios con lugar confirmado pueden registrar asistencia.");
         }
 
         booking.setStatus(BookingStatus.CHECKED_IN);

@@ -113,7 +113,7 @@ export default function ClasesPage() {
         <SectionHeader
           eyebrow="01 // Clases Funcionales & Reservas"
           title="Parrilla de Entrenamiento"
-          subtitle="Cupos reales protegidos por concurrencia en PostgreSQL. Si una sesión se llena, entra a la lista de espera automática."
+          subtitle="Consulta los lugares disponibles en tiempo real y aparta tu clase. Si se llena, puedes entrar a la lista de espera automática."
           actions={
             dates.length > 0 && (
               <div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1">

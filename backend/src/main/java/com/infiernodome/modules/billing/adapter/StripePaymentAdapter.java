@@ -37,7 +37,7 @@ public class StripePaymentAdapter implements PaymentGatewayPort {
         if (stripeSecretKey == null || stripeSecretKey.isBlank()) {
             throw new ApiException(
                 HttpStatus.SERVICE_UNAVAILABLE,
-                "Stripe aún no tiene STRIPE_SECRET_KEY configurado en este entorno. El staff puede activar tu plan desde Caja en Recepción (/admin/caja)."
+                "Los pagos en línea estarán disponibles muy pronto. Por ahora puedes activar tu mensualidad directamente en recepción."
             );
         }
 
@@ -106,21 +106,21 @@ public class StripePaymentAdapter implements PaymentGatewayPort {
             throw ex;
         } catch (Exception ex) {
             log.error("Error creando Stripe Checkout Session", ex);
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "Error al comunicarse con Stripe: " + ex.getMessage());
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "No pudimos iniciar el pago en este momento. Intenta de nuevo en unos segundos.");
         }
     }
 
     @Override
     public Optional<VerifiedWebhookEvent> verifyAndParseWebhook(String payload, String signatureHeader) {
         if (stripeWebhookSecret == null || stripeWebhookSecret.isBlank()) {
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "STRIPE_WEBHOOK_SECRET no configurado.");
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "El servicio de confirmación de pagos no está activo todavía.");
         }
 
         Event event;
         try {
             event = Webhook.constructEvent(payload, signatureHeader, stripeWebhookSecret);
         } catch (Exception e) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Firma de Stripe Webhook inválida.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "No se pudo validar la confirmación del pago.");
         }
 
         if ("checkout.session.completed".equals(event.getType())) {

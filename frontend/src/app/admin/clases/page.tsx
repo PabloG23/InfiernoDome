@@ -534,7 +534,7 @@ export default function AdminClasesPage() {
                   <div>
                     <div className="font-display text-xl text-white uppercase">{d.name}</div>
                     <div className="font-mono text-[11px] text-dome-muted">
-                      {d.description || d.slug}
+                      {d.description || "Sin descripción"}
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
