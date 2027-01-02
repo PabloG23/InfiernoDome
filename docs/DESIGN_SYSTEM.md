@@ -50,6 +50,7 @@ Toda pantalla nueva (`/clases`, `/academia`, `/torneos`, `/coach`, `/admin`, `/a
 - ❌ Prohibido armar secciones genéricas de "3 tarjetitas centradas con icono en circulito de color".
 - ❌ Prohibido usar copy corporativo vacío (*"Lleva tu rendimiento al siguiente nivel"*). Usar lenguaje directo de arena deportiva (*"Aquí no se viene a pasar el rato"*, *"Últimos 02 lugares"*).
 - ❌ Prohibido usar fotos genéricas de stock; cuando falte foto real del cliente, usar siluetas técnicas limpias etiquetadas (`R2 FOTO`) hasta subir la sesión nocturna real.
+- ❌ Prohibido dejar tooltips nativos del navegador (`Completa este campo`). Todo `<form>` debe llevar `noValidate` y mostrar validación controlada inline en `font-mono text-xs text-dome-ember` con borde `border-dome-ember` en el campo faltante.
 
 ---
 

@@ -53,6 +53,7 @@ export default function AdminClasesPage() {
   const [discName, setDiscName] = useState("");
   const [discSlug, setDiscSlug] = useState("");
   const [discDesc, setDiscDesc] = useState("");
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const isStaff = user?.roles.includes("ADMIN") || user?.roles.includes("COACH");
   const isAdmin = user?.roles.includes("ADMIN");
@@ -99,7 +100,11 @@ export default function AdminClasesPage() {
 
   async function handleCreateSession(e: FormEvent) {
     e.preventDefault();
-    if (!token || !disciplineId) return;
+    if (!token) return;
+    if (!disciplineId || !sessionDate || !startTime || !zone.trim() || Number(maxCapacity) < 1) {
+      setErr("Completa disciplina, fecha, hora, zona y cupo válido.");
+      return;
+    }
     setMsg(null);
     setErr(null);
     try {
@@ -161,7 +166,11 @@ export default function AdminClasesPage() {
 
   async function handleCreateTemplate(e: FormEvent) {
     e.preventDefault();
-    if (!token || !disciplineId) return;
+    if (!token) return;
+    if (!disciplineId || !tplTime || !tplZone.trim() || Number(tplCap) < 1) {
+      setErr("Completa disciplina, día, hora, zona y cupo válido.");
+      return;
+    }
     setMsg(null);
     setErr(null);
     try {
@@ -210,6 +219,11 @@ export default function AdminClasesPage() {
   async function handleCreateDiscipline(e: FormEvent) {
     e.preventDefault();
     if (!token) return;
+    if (!discName.trim()) {
+      setFormErrors({ discName: "Escribe el nombre de la disciplina." });
+      return;
+    }
+    setFormErrors({});
     setMsg(null);
     setErr(null);
     try {
@@ -292,7 +306,7 @@ export default function AdminClasesPage() {
             <div className="font-display text-2xl text-white uppercase border-b border-dome-border pb-2">
               Programar Sesión Puntual
             </div>
-            <form onSubmit={handleCreateSession} className="space-y-3.5">
+            <form onSubmit={handleCreateSession} noValidate className="space-y-3.5">
               <div className="space-y-1">
                 <label className="block font-mono text-xs uppercase text-dome-muted">Disciplina</label>
                 <select
@@ -402,7 +416,7 @@ export default function AdminClasesPage() {
               <div className="font-display text-2xl text-white uppercase border-b border-dome-border pb-2">
                 Nuevo Horario Fijo Semanal
               </div>
-              <form onSubmit={handleCreateTemplate} className="space-y-3.5">
+              <form onSubmit={handleCreateTemplate} noValidate className="space-y-3.5">
                 <div className="space-y-1">
                   <label className="block font-mono text-xs uppercase text-dome-muted">Disciplina</label>
                   <select value={disciplineId} onChange={(e) => setDisciplineId(e.target.value)} className="w-full min-h-[44px] px-3 bg-dome-bg border border-dome-border text-sm text-white">
@@ -482,10 +496,24 @@ export default function AdminClasesPage() {
               <div className="font-display text-2xl text-white uppercase border-b border-dome-border pb-2">
                 Nueva Disciplina
               </div>
-              <form onSubmit={handleCreateDiscipline} className="space-y-3.5">
+              <form onSubmit={handleCreateDiscipline} noValidate className="space-y-3.5">
                 <div className="space-y-1">
                   <label className="block font-mono text-xs uppercase text-dome-muted">Nombre</label>
-                  <input type="text" required value={discName} onChange={(e) => setDiscName(e.target.value)} placeholder="Ej. SPINNING INFIERNO" className="w-full min-h-[44px] px-3 bg-dome-bg border border-dome-border text-sm text-white" />
+                  <input
+                    type="text"
+                    value={discName}
+                    onChange={(e) => {
+                      setDiscName(e.target.value);
+                      setFormErrors((p) => ({ ...p, discName: "" }));
+                    }}
+                    placeholder="Ej. SPINNING INFIERNO"
+                    className={`w-full min-h-[44px] px-3 bg-dome-bg border ${
+                      formErrors.discName ? "border-dome-ember" : "border-dome-border"
+                    } focus:border-dome-ember outline-none text-sm text-white`}
+                  />
+                  {formErrors.discName && (
+                    <p className="font-mono text-[11px] text-dome-ember">{formErrors.discName}</p>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <label className="block font-mono text-xs uppercase text-dome-muted">Descripción</label>

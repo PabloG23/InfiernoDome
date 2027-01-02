@@ -14,11 +14,28 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+
+    const nextErrors: Record<string, string> = {};
+    if (mode === "register" && !fullName.trim()) {
+      nextErrors.fullName = "Ingresa tu nombre completo.";
+    }
+    if (!email.trim() || !email.includes("@")) {
+      nextErrors.email = "Ingresa un correo electrónico válido.";
+    }
+    if (!password || password.length < 6) {
+      nextErrors.password = "La contraseña debe tener al menos 6 caracteres.";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      return;
+    }
+    setFieldErrors({});
     setSubmitting(true);
     try {
       const loggedUser =
@@ -78,7 +95,7 @@ export default function LoginPage() {
       </div>
 
       <Panel variant="surface">
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {mode === "register" && (
             <>
               <div className="space-y-1.5">
@@ -87,12 +104,19 @@ export default function LoginPage() {
                 </label>
                 <input
                   type="text"
-                  required
                   value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    setFieldErrors((p) => ({ ...p, fullName: "" }));
+                  }}
                   placeholder="Ej. Carlos Mendoza"
-                  className="w-full min-h-[44px] px-3.5 bg-dome-bg border border-dome-border focus:border-dome-ember outline-none text-sm text-white"
+                  className={`w-full min-h-[44px] px-3.5 bg-dome-bg border ${
+                    fieldErrors.fullName ? "border-dome-ember" : "border-dome-border"
+                  } focus:border-dome-ember outline-none text-sm text-white`}
                 />
+                {fieldErrors.fullName && (
+                  <p className="font-mono text-[11px] text-dome-ember">{fieldErrors.fullName}</p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <label className="block font-mono text-xs uppercase text-dome-muted">
@@ -115,12 +139,19 @@ export default function LoginPage() {
             </label>
             <input
               type="email"
-              required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setFieldErrors((p) => ({ ...p, email: "" }));
+              }}
               placeholder="socio@infiernodome.com"
-              className="w-full min-h-[44px] px-3.5 bg-dome-bg border border-dome-border focus:border-dome-ember outline-none text-sm text-white"
+              className={`w-full min-h-[44px] px-3.5 bg-dome-bg border ${
+                fieldErrors.email ? "border-dome-ember" : "border-dome-border"
+              } focus:border-dome-ember outline-none text-sm text-white`}
             />
+            {fieldErrors.email && (
+              <p className="font-mono text-[11px] text-dome-ember">{fieldErrors.email}</p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -129,13 +160,19 @@ export default function LoginPage() {
             </label>
             <input
               type="password"
-              required
-              minLength={6}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setFieldErrors((p) => ({ ...p, password: "" }));
+              }}
               placeholder="••••••••"
-              className="w-full min-h-[44px] px-3.5 bg-dome-bg border border-dome-border focus:border-dome-ember outline-none text-sm text-white"
+              className={`w-full min-h-[44px] px-3.5 bg-dome-bg border ${
+                fieldErrors.password ? "border-dome-ember" : "border-dome-border"
+              } focus:border-dome-ember outline-none text-sm text-white`}
             />
+            {fieldErrors.password && (
+              <p className="font-mono text-[11px] text-dome-ember">{fieldErrors.password}</p>
+            )}
           </div>
 
           {error && (

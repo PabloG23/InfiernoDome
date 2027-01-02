@@ -51,6 +51,7 @@ export default function AdminCajaPage() {
 
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
   const isAdmin = user?.roles.includes("ADMIN");
@@ -81,7 +82,16 @@ export default function AdminCajaPage() {
 
   async function handleRecordPayment(e: FormEvent) {
     e.preventDefault();
-    if (!token || !planId) return;
+    if (!token) return;
+    if (!memberEmail.trim() || !memberEmail.includes("@")) {
+      setFieldErrors({ memberEmail: "Ingresa el correo válido del socio." });
+      return;
+    }
+    if (!planId) {
+      setErr("Selecciona un plan válido.");
+      return;
+    }
+    setFieldErrors({});
     setSubmitting(true);
     setMsg(null);
     setErr(null);
@@ -106,6 +116,14 @@ export default function AdminCajaPage() {
   async function handleCreatePlan(e: FormEvent) {
     e.preventDefault();
     if (!token) return;
+    const next: Record<string, string> = {};
+    if (!newPlanName.trim()) next.newPlanName = "Escribe el nombre del plan.";
+    if (!newPlanPrice || Number(newPlanPrice) < 1) next.newPlanPrice = "Ingresa un precio válido.";
+    if (Object.keys(next).length > 0) {
+      setFieldErrors(next);
+      return;
+    }
+    setFieldErrors({});
     setMsg(null);
     setErr(null);
     try {
@@ -131,6 +149,15 @@ export default function AdminCajaPage() {
   async function handleQuickMember(e: FormEvent) {
     e.preventDefault();
     if (!token) return;
+    const next: Record<string, string> = {};
+    if (!qmName.trim()) next.qmName = "Escribe el nombre del socio.";
+    if (!qmEmail.trim() || !qmEmail.includes("@")) next.qmEmail = "Ingresa un correo válido.";
+    if (!qmPass || qmPass.length < 6) next.qmPass = "Mínimo 6 caracteres.";
+    if (Object.keys(next).length > 0) {
+      setFieldErrors(next);
+      return;
+    }
+    setFieldErrors({});
     setMsg(null);
     setErr(null);
     try {
@@ -205,10 +232,23 @@ export default function AdminCajaPage() {
             <div className="font-display text-2xl text-white uppercase border-b border-dome-border pb-2">
               Cobrar y Activar en Recepción
             </div>
-            <form onSubmit={handleRecordPayment} className="space-y-3.5">
+            <form onSubmit={handleRecordPayment} noValidate className="space-y-3.5">
               <div className="space-y-1">
                 <label className="block font-mono text-xs uppercase text-dome-muted">Correo del Socio</label>
-                <input type="email" required value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} className="w-full min-h-[44px] px-3 bg-dome-bg border border-dome-border text-sm text-white" />
+                <input
+                  type="email"
+                  value={memberEmail}
+                  onChange={(e) => {
+                    setMemberEmail(e.target.value);
+                    setFieldErrors((p) => ({ ...p, memberEmail: "" }));
+                  }}
+                  className={`w-full min-h-[44px] px-3 bg-dome-bg border ${
+                    fieldErrors.memberEmail ? "border-dome-ember" : "border-dome-border"
+                  } outline-none text-sm text-white`}
+                />
+                {fieldErrors.memberEmail && (
+                  <p className="font-mono text-[11px] text-dome-ember">{fieldErrors.memberEmail}</p>
+                )}
               </div>
               <div className="space-y-1">
                 <label className="block font-mono text-xs uppercase text-dome-muted">Actividad / Plan</label>
@@ -328,24 +368,63 @@ export default function AdminCajaPage() {
             <div className="font-display text-2xl text-white uppercase border-b border-dome-border pb-2">
               Alta Rápida de Socio en Recepción
             </div>
-            <form onSubmit={handleQuickMember} className="space-y-3.5">
+            <form onSubmit={handleQuickMember} noValidate className="space-y-3.5">
               <div className="space-y-1">
                 <label className="block font-mono text-xs uppercase text-dome-muted">Nombre Completo</label>
-                <input type="text" required value={qmName} onChange={(e) => setQmName(e.target.value)} className="w-full min-h-[44px] px-3 bg-dome-bg border border-dome-border text-sm text-white" />
+                <input
+                  type="text"
+                  value={qmName}
+                  onChange={(e) => {
+                    setQmName(e.target.value);
+                    setFieldErrors((p) => ({ ...p, qmName: "" }));
+                  }}
+                  className={`w-full min-h-[44px] px-3 bg-dome-bg border ${
+                    fieldErrors.qmName ? "border-dome-ember" : "border-dome-border"
+                  } outline-none text-sm text-white`}
+                />
+                {fieldErrors.qmName && (
+                  <p className="font-mono text-[11px] text-dome-ember">{fieldErrors.qmName}</p>
+                )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block font-mono text-xs uppercase text-dome-muted">Correo</label>
-                  <input type="email" required value={qmEmail} onChange={(e) => setQmEmail(e.target.value)} className="w-full min-h-[44px] px-3 bg-dome-bg border border-dome-border text-sm text-white" />
+                  <input
+                    type="email"
+                    value={qmEmail}
+                    onChange={(e) => {
+                      setQmEmail(e.target.value);
+                      setFieldErrors((p) => ({ ...p, qmEmail: "" }));
+                    }}
+                    className={`w-full min-h-[44px] px-3 bg-dome-bg border ${
+                      fieldErrors.qmEmail ? "border-dome-ember" : "border-dome-border"
+                    } outline-none text-sm text-white`}
+                  />
+                  {fieldErrors.qmEmail && (
+                    <p className="font-mono text-[11px] text-dome-ember">{fieldErrors.qmEmail}</p>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <label className="block font-mono text-xs uppercase text-dome-muted">WhatsApp (10 dígitos)</label>
-                  <input type="tel" value={qmPhone} onChange={(e) => setQmPhone(e.target.value)} className="w-full min-h-[44px] px-3 bg-dome-bg border border-dome-border text-sm text-white" />
+                  <input type="tel" value={qmPhone} onChange={(e) => setQmPhone(e.target.value)} className="w-full min-h-[44px] px-3 bg-dome-bg border border-dome-border outline-none text-sm text-white" />
                 </div>
               </div>
               <div className="space-y-1">
                 <label className="block font-mono text-xs uppercase text-dome-muted">Contraseña Temporal</label>
-                <input type="text" required minLength={6} value={qmPass} onChange={(e) => setQmPass(e.target.value)} className="w-full min-h-[44px] px-3 bg-dome-bg border border-dome-border text-sm text-white font-mono" />
+                <input
+                  type="text"
+                  value={qmPass}
+                  onChange={(e) => {
+                    setQmPass(e.target.value);
+                    setFieldErrors((p) => ({ ...p, qmPass: "" }));
+                  }}
+                  className={`w-full min-h-[44px] px-3 bg-dome-bg border ${
+                    fieldErrors.qmPass ? "border-dome-ember" : "border-dome-border"
+                  } outline-none text-sm text-white font-mono`}
+                />
+                {fieldErrors.qmPass && (
+                  <p className="font-mono text-[11px] text-dome-ember">{fieldErrors.qmPass}</p>
+                )}
               </div>
               <Button variant="turf" size="lg" fullWidth type="submit">Crear Socio y Pasar a Cobrar →</Button>
             </form>
@@ -355,10 +434,24 @@ export default function AdminCajaPage() {
             <div className="font-display text-2xl text-white uppercase border-b border-dome-border pb-2">
               Crear Nuevo Plan / Precio
             </div>
-            <form onSubmit={handleCreatePlan} className="space-y-3.5">
+            <form onSubmit={handleCreatePlan} noValidate className="space-y-3.5">
               <div className="space-y-1">
                 <label className="block font-mono text-xs uppercase text-dome-muted">Nombre del Plan</label>
-                <input type="text" required value={newPlanName} onChange={(e) => setNewPlanName(e.target.value)} placeholder="Ej. Pase All-Access Infierno" className="w-full min-h-[44px] px-3 bg-dome-bg border border-dome-border text-sm text-white" />
+                <input
+                  type="text"
+                  value={newPlanName}
+                  onChange={(e) => {
+                    setNewPlanName(e.target.value);
+                    setFieldErrors((p) => ({ ...p, newPlanName: "" }));
+                  }}
+                  placeholder="Ej. Pase All-Access Infierno"
+                  className={`w-full min-h-[44px] px-3 bg-dome-bg border ${
+                    fieldErrors.newPlanName ? "border-dome-ember" : "border-dome-border"
+                  } outline-none text-sm text-white`}
+                />
+                {fieldErrors.newPlanName && (
+                  <p className="font-mono text-[11px] text-dome-ember">{fieldErrors.newPlanName}</p>
+                )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
@@ -372,7 +465,20 @@ export default function AdminCajaPage() {
                 </div>
                 <div className="space-y-1">
                   <label className="block font-mono text-xs uppercase text-dome-muted">Precio MXN / Mes</label>
-                  <input type="number" required min={50} step="10" value={newPlanPrice} onChange={(e) => setNewPlanPrice(e.target.value)} className="w-full min-h-[44px] px-3 bg-dome-bg border border-dome-border text-sm text-white font-mono" />
+                  <input
+                    type="number"
+                    value={newPlanPrice}
+                    onChange={(e) => {
+                      setNewPlanPrice(e.target.value);
+                      setFieldErrors((p) => ({ ...p, newPlanPrice: "" }));
+                    }}
+                    className={`w-full min-h-[44px] px-3 bg-dome-bg border ${
+                      fieldErrors.newPlanPrice ? "border-dome-ember" : "border-dome-border"
+                    } outline-none text-sm text-white font-mono`}
+                  />
+                  {fieldErrors.newPlanPrice && (
+                    <p className="font-mono text-[11px] text-dome-ember">{fieldErrors.newPlanPrice}</p>
+                  )}
                 </div>
               </div>
               <Button variant="ember" size="lg" fullWidth type="submit">Publicar Plan →</Button>
