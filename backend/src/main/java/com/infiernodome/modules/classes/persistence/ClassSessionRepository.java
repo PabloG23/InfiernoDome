@@ -15,5 +15,9 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
     );
     List<ClassSession> findBySessionDateOrderByStartAtAsc(LocalDate date);
     boolean existsByTemplateIdAndSessionDate(UUID templateId, LocalDate sessionDate);
+    boolean existsByDisciplineIdAndStartAtAndStatus(UUID disciplineId, Instant startAt, SessionStatus status);
+    List<ClassSession> findBySeriesIdAndSessionDateGreaterThanEqualAndStatusOrderBySessionDateAsc(
+        UUID seriesId, LocalDate fromDate, SessionStatus status
+    );
     List<ClassSession> findTop5ByStatusAndStartAtAfterOrderByStartAtAsc(SessionStatus status, Instant after);
 }

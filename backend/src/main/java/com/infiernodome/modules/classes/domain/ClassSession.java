@@ -23,6 +23,9 @@ public class ClassSession {
     @Column(name = "template_id")
     private UUID templateId;
 
+    @Column(name = "series_id")
+    private UUID seriesId;
+
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "discipline_id", nullable = false)
     private ClassDiscipline discipline;

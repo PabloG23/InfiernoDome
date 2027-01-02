@@ -54,6 +54,8 @@ public class ClassesService {
 
     public record SessionDTO(
         UUID id,
+        UUID seriesId,
+        UUID disciplineId,
         LocalDate sessionDate,
         Instant startAt,
         int durationMinutes,
@@ -194,26 +196,150 @@ public class ClassesService {
     }
 
     @Transactional
-    public void cancelSession(UUID sessionId) {
+    public void cancelSession(UUID sessionId, String scope) {
         ClassSession session = sessionRepo.findById(sessionId)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Sesión no encontrada."));
-        session.setStatus(SessionStatus.CANCELLED);
-        sessionRepo.save(session);
 
-        List<ClassBooking> bookings = bookingRepo.findBySessionIdOrderByCreatedAtAsc(sessionId);
-        for (ClassBooking b : bookings) {
-            if (b.getStatus() != BookingStatus.CANCELLED) {
-                if (b.isTrial()) {
-                    userRepo.findById(b.getUserId()).ifPresent(u -> {
-                        u.setTrialClassUsed(false);
-                        userRepo.save(u);
-                    });
+        List<ClassSession> targets = ("FOLLOWING".equalsIgnoreCase(scope) && session.getSeriesId() != null)
+            ? sessionRepo.findBySeriesIdAndSessionDateGreaterThanEqualAndStatusOrderBySessionDateAsc(
+                session.getSeriesId(), session.getSessionDate(), SessionStatus.SCHEDULED)
+            : List.of(session);
+
+        for (ClassSession target : targets) {
+            target.setStatus(SessionStatus.CANCELLED);
+            sessionRepo.save(target);
+
+            List<ClassBooking> bookings = bookingRepo.findBySessionIdOrderByCreatedAtAsc(target.getId());
+            for (ClassBooking b : bookings) {
+                if (b.getStatus() != BookingStatus.CANCELLED) {
+                    if (b.isTrial()) {
+                        userRepo.findById(b.getUserId()).ifPresent(u -> {
+                            u.setTrialClassUsed(false);
+                            userRepo.save(u);
+                        });
+                    }
+                    b.setStatus(BookingStatus.CANCELLED);
+                    b.setWaitlistPosition(null);
+                    bookingRepo.save(b);
                 }
-                b.setStatus(BookingStatus.CANCELLED);
-                b.setWaitlistPosition(null);
-                bookingRepo.save(b);
             }
         }
+    }
+
+    @Transactional
+    public List<SessionDTO> createSessionSeries(
+            UUID disciplineId, UUID coachUserId, LocalDate startDate, LocalTime startTime,
+            int durationMinutes, String zone, int maxCapacity, int repeatWeeks) {
+        ClassDiscipline discipline = disciplineRepo.findById(disciplineId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Disciplina no encontrada."));
+
+        int weeks = Math.min(Math.max(repeatWeeks, 1), 16);
+        UUID seriesId = weeks > 1 ? UUID.randomUUID() : null;
+        java.util.ArrayList<ClassSession> created = new java.util.ArrayList<>();
+
+        for (int w = 0; w < weeks; w++) {
+            LocalDate date = startDate.plusWeeks(w);
+            Instant startAt = date.atTime(startTime).atZone(MX_ZONE).toInstant();
+            if (sessionRepo.existsByDisciplineIdAndStartAtAndStatus(disciplineId, startAt, SessionStatus.SCHEDULED)) {
+                continue;
+            }
+            created.add(sessionRepo.save(ClassSession.builder()
+                .seriesId(seriesId)
+                .discipline(discipline)
+                .coachUserId(coachUserId)
+                .sessionDate(date)
+                .startAt(startAt)
+                .durationMinutes(durationMinutes)
+                .zone(zone)
+                .maxCapacity(maxCapacity)
+                .bookedCount(0)
+                .status(SessionStatus.SCHEDULED)
+                .build()));
+        }
+
+        Map<UUID, String> coachNames = resolveCoachNames(created);
+        return created.stream().map(s -> toSessionDTO(s, coachNames)).toList();
+    }
+
+    @Transactional
+    public SessionDTO updateSession(
+            UUID sessionId, UUID disciplineId, LocalDate newDate, LocalTime newTime,
+            String zone, Integer maxCapacity, String scope) {
+        ClassSession target = sessionRepo.findById(sessionId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Sesión no encontrada."));
+
+        ClassDiscipline newDiscipline = disciplineId != null
+            ? disciplineRepo.findById(disciplineId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Disciplina no encontrada."))
+            : target.getDiscipline();
+
+        long dayDelta = newDate != null ? ChronoUnit.DAYS.between(target.getSessionDate(), newDate) : 0;
+
+        List<ClassSession> toUpdate = ("FOLLOWING".equalsIgnoreCase(scope) && target.getSeriesId() != null)
+            ? sessionRepo.findBySeriesIdAndSessionDateGreaterThanEqualAndStatusOrderBySessionDateAsc(
+                target.getSeriesId(), target.getSessionDate(), SessionStatus.SCHEDULED)
+            : List.of(target);
+
+        for (ClassSession s : toUpdate) {
+            LocalDate updatedDate = s.getSessionDate().plusDays(dayDelta);
+            LocalTime currentLocalTime = s.getStartAt().atZone(MX_ZONE).toLocalTime();
+            LocalTime updatedTime = newTime != null ? newTime : currentLocalTime;
+            s.setDiscipline(newDiscipline);
+            s.setSessionDate(updatedDate);
+            s.setStartAt(updatedDate.atTime(updatedTime).atZone(MX_ZONE).toInstant());
+            if (zone != null && !zone.isBlank()) s.setZone(zone.trim());
+            if (maxCapacity != null && maxCapacity >= s.getBookedCount()) {
+                s.setMaxCapacity(maxCapacity);
+            }
+            sessionRepo.save(s);
+        }
+
+        Map<UUID, String> coachNames = resolveCoachNames(List.of(target));
+        return toSessionDTO(target, coachNames);
+    }
+
+    @Transactional
+    public int cloneWeek(LocalDate sourceWeekStart, int weeksAhead) {
+        int safeWeeks = Math.min(Math.max(weeksAhead, 1), 12);
+        LocalDate sourceEnd = sourceWeekStart.plusDays(6);
+        List<ClassSession> sourceSessions = sessionRepo.findBySessionDateBetweenAndStatusOrderByStartAtAsc(
+            sourceWeekStart, sourceEnd, SessionStatus.SCHEDULED
+        );
+        if (sourceSessions.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "No hay sesiones en la semana seleccionada para replicar.");
+        }
+
+        int created = 0;
+        for (ClassSession src : sourceSessions) {
+            UUID seriesId = src.getSeriesId();
+            if (seriesId == null) {
+                seriesId = UUID.randomUUID();
+                src.setSeriesId(seriesId);
+                sessionRepo.save(src);
+            }
+            LocalTime localTime = src.getStartAt().atZone(MX_ZONE).toLocalTime();
+            for (int w = 1; w <= safeWeeks; w++) {
+                LocalDate targetDate = src.getSessionDate().plusWeeks(w);
+                Instant targetStart = targetDate.atTime(localTime).atZone(MX_ZONE).toInstant();
+                if (!sessionRepo.existsByDisciplineIdAndStartAtAndStatus(
+                        src.getDiscipline().getId(), targetStart, SessionStatus.SCHEDULED)) {
+                    sessionRepo.save(ClassSession.builder()
+                        .seriesId(seriesId)
+                        .discipline(src.getDiscipline())
+                        .coachUserId(src.getCoachUserId())
+                        .sessionDate(targetDate)
+                        .startAt(targetStart)
+                        .durationMinutes(src.getDurationMinutes())
+                        .zone(src.getZone())
+                        .maxCapacity(src.getMaxCapacity())
+                        .bookedCount(0)
+                        .status(SessionStatus.SCHEDULED)
+                        .build());
+                    created++;
+                }
+            }
+        }
+        return created;
     }
 
     @Transactional(readOnly = true)
@@ -478,6 +604,8 @@ public class ClassesService {
     private SessionDTO toSessionDTO(ClassSession s, Map<UUID, String> coachNames) {
         return new SessionDTO(
             s.getId(),
+            s.getSeriesId(),
+            s.getDiscipline().getId(),
             s.getSessionDate(),
             s.getStartAt(),
             s.getDurationMinutes(),

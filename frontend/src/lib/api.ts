@@ -40,6 +40,8 @@ export interface TemplateDTO {
 
 export interface SessionDTO {
   id: string;
+  seriesId: string | null;
+  disciplineId: string;
   sessionDate: string;
   startAt: string;
   durationMinutes: number;

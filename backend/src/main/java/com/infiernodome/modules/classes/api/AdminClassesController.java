@@ -53,6 +53,30 @@ public class AdminClassesController {
         @Min(1) int maxCapacity
     ) {}
 
+    public record CreateSessionSeriesRequest(
+        @NotNull UUID disciplineId,
+        @NotNull LocalDate sessionDate,
+        @NotNull LocalTime startTime,
+        @Min(15) int durationMinutes,
+        @NotBlank String zone,
+        @Min(1) int maxCapacity,
+        @Min(1) @Max(16) int repeatWeeks
+    ) {}
+
+    public record UpdateSessionRequest(
+        UUID disciplineId,
+        LocalDate sessionDate,
+        LocalTime startTime,
+        String zone,
+        @Min(1) Integer maxCapacity,
+        String scope // SINGLE | FOLLOWING
+    ) {}
+
+    public record CloneWeekRequest(
+        @NotNull LocalDate sourceWeekStart,
+        @Min(1) @Max(12) int weeksAhead
+    ) {}
+
     public record CheckInRequest(
         String qrMemberCode,
         UUID bookingId
@@ -119,9 +143,39 @@ public class AdminClassesController {
             ));
     }
 
+    @PostMapping("/sessions/batch")
+    public ResponseEntity<List<ClassesService.SessionDTO>> createSessionSeries(
+            @Valid @RequestBody CreateSessionSeriesRequest req,
+            Authentication auth) {
+        UUID coachId = (auth != null && auth.getPrincipal() instanceof UUID id) ? id : null;
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(classesService.createSessionSeries(
+                req.disciplineId(), coachId, req.sessionDate(), req.startTime(),
+                req.durationMinutes(), req.zone(), req.maxCapacity(), req.repeatWeeks()
+            ));
+    }
+
+    @PatchMapping("/sessions/{sessionId}")
+    public ResponseEntity<ClassesService.SessionDTO> updateSession(
+            @PathVariable UUID sessionId,
+            @Valid @RequestBody UpdateSessionRequest req) {
+        return ResponseEntity.ok(classesService.updateSession(
+            sessionId, req.disciplineId(), req.sessionDate(), req.startTime(),
+            req.zone(), req.maxCapacity(), req.scope()
+        ));
+    }
+
+    @PostMapping("/sessions/clone-week")
+    public ResponseEntity<Map<String, Integer>> cloneWeek(@Valid @RequestBody CloneWeekRequest req) {
+        int created = classesService.cloneWeek(req.sourceWeekStart(), req.weeksAhead());
+        return ResponseEntity.ok(Map.of("created", created));
+    }
+
     @PatchMapping("/sessions/{sessionId}/cancel")
-    public ResponseEntity<Void> cancelSession(@PathVariable UUID sessionId) {
-        classesService.cancelSession(sessionId);
+    public ResponseEntity<Void> cancelSession(
+            @PathVariable UUID sessionId,
+            @RequestParam(defaultValue = "SINGLE") String scope) {
+        classesService.cancelSession(sessionId, scope);
         return ResponseEntity.noContent().build();
     }
 
