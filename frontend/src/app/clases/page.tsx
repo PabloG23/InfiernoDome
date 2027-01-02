@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch, type BookingDTO, type SessionDTO } from "@/lib/api";
-import { Badge, Button, Panel, SectionHeader } from "@/components/ui";
+import { Badge, Button, Panel, SectionHeader, Toast } from "@/components/ui";
 
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString("es-MX", {
@@ -145,14 +145,7 @@ export default function ClasesPage() {
           </div>
         )}
 
-        {feedback && (
-          <div className="p-4 border-l-4 border-dome-turf bg-dome-surface border-y border-r border-dome-border font-mono text-xs text-white flex flex-wrap items-center justify-between gap-3">
-            <span>{feedback}</span>
-            <Link href="/app" className="text-dome-turf font-bold uppercase underline">
-              Abrir Mi Pase QR →
-            </Link>
-          </div>
-        )}
+        <Toast message={feedback} variant="success" onClose={() => setFeedback(null)} />
 
         {error && (
           <Panel variant="surface" className="border-dome-ember space-y-2.5">

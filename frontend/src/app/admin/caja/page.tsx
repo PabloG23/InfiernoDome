@@ -11,7 +11,7 @@ import {
   type PlanDTO,
   type SubscriptionDTO,
 } from "@/lib/api";
-import { Badge, Button, Panel, SectionHeader } from "@/components/ui";
+import { Badge, Button, Panel, SectionHeader, Toast } from "@/components/ui";
 
 function buildWhatsAppUrl(item: ExpiringSubscriptionDTO) {
   const digits = (item.phoneWhatsapp ?? "").replace(/\D/g, "");
@@ -196,16 +196,8 @@ export default function AdminCajaPage() {
         }
       />
 
-      {msg && (
-        <div className="p-3.5 border-l-4 border-dome-turf bg-dome-surface border-y border-r border-dome-border font-mono text-xs text-white">
-          {msg}
-        </div>
-      )}
-      {err && (
-        <div className="p-3.5 border-l-4 border-dome-ember bg-dome-surface border-y border-r border-dome-border font-mono text-xs text-dome-ember">
-          {err}
-        </div>
-      )}
+      <Toast message={msg} variant="success" onClose={() => setMsg(null)} />
+      <Toast message={err} variant="error" onClose={() => setErr(null)} />
 
       {tab === "cash" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
