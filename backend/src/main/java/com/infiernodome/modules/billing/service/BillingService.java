@@ -1,5 +1,6 @@
 package com.infiernodome.modules.billing.service;
 
+import com.infiernodome.modules.auth.domain.Role;
 import com.infiernodome.modules.auth.domain.User;
 import com.infiernodome.modules.auth.persistence.UserRepository;
 import com.infiernodome.modules.billing.domain.PaymentInvoice;
@@ -8,19 +9,15 @@ import com.infiernodome.modules.billing.domain.Subscription;
 import com.infiernodome.modules.billing.persistence.PaymentInvoiceRepository;
 import com.infiernodome.modules.billing.persistence.PlanRepository;
 import com.infiernodome.modules.billing.persistence.SubscriptionRepository;
+import com.infiernodome.modules.billing.port.PaymentGatewayPort;
 import com.infiernodome.shared.exception.ApiException;
-import com.stripe.Stripe;
-import com.stripe.model.Customer;
-import com.stripe.model.Event;
-import com.stripe.model.checkout.Session;
-import com.stripe.net.Webhook;
-import com.stripe.param.CustomerCreateParams;
-import com.stripe.param.checkout.SessionCreateParams;
+import com.infiernodome.shared.notification.NotificationPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,9 +25,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -43,13 +43,9 @@ public class BillingService {
     private final SubscriptionRepository subscriptionRepo;
     private final PaymentInvoiceRepository invoiceRepo;
     private final UserRepository userRepo;
-    private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
-
-    @Value("${app.stripe.secret-key:}")
-    private String stripeSecretKey;
-
-    @Value("${app.stripe.webhook-secret:}")
-    private String stripeWebhookSecret;
+    private final PasswordEncoder passwordEncoder;
+    private final PaymentGatewayPort paymentGatewayPort;
+    private final NotificationPort notificationPort;
 
     @Value("${app.frontend-url:http://localhost:3000}")
     private String frontendUrl;
@@ -162,7 +158,7 @@ public class BillingService {
         List<PaymentInvoice> list = invoiceRepo.findTop50ByOrderByCreatedAtDesc();
         List<UUID> uids = list.stream().map(PaymentInvoice::getUserId).distinct().toList();
         Map<UUID, User> users = userRepo.findAllById(uids).stream()
-            .collect(java.util.stream.Collectors.toMap(User::getId, u -> u));
+            .collect(Collectors.toMap(User::getId, u -> u));
         return list.stream().map(i -> toInvoiceDTO(i, users.get(i.getUserId()))).toList();
     }
 
@@ -178,11 +174,11 @@ public class BillingService {
 
         List<UUID> uids = allActive.stream().map(Subscription::getUserId).distinct().toList();
         Map<UUID, User> users = userRepo.findAllById(uids).stream()
-            .collect(java.util.stream.Collectors.toMap(User::getId, u -> u));
+            .collect(Collectors.toMap(User::getId, u -> u));
 
         return allActive.stream().map(s -> {
             User u = users.get(s.getUserId());
-            long daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, s.getCurrentPeriodEnd());
+            long daysLeft = ChronoUnit.DAYS.between(today, s.getCurrentPeriodEnd());
             return new ExpiringSubscriptionDTO(
                 s.getId(), s.getUserId(),
                 u != null ? u.getFullName() : "Socio",
@@ -219,16 +215,11 @@ public class BillingService {
             .email(email.trim().toLowerCase())
             .phoneWhatsapp(phoneWhatsapp)
             .passwordHash(passwordEncoder.encode(rawPassword))
-            .roles(java.util.Set.of(com.infiernodome.modules.auth.domain.Role.MEMBER))
+            .roles(Set.of(Role.MEMBER))
             .active(true)
             .build());
     }
 
-    /**
-     * Crea una Stripe Checkout Session en dos modalidades:
-     * - AUTO_CARD: Cargo recurrente domiciliado en tarjeta (mode=SUBSCRIPTION)
-     * - MANUAL_SPEI_OR_CARD: Pago único del mes actual con SPEI ($7 MXN + IVA) o Tarjeta sin domiciliar (mode=PAYMENT)
-     */
     @Transactional
     public CheckoutResponse createStripeCheckout(UUID userId, UUID planId, String paymentOption) {
         User user = userRepo.findById(userId)
@@ -247,125 +238,64 @@ public class BillingService {
             .status("PENDING")
             .build());
 
-        if (stripeSecretKey == null || stripeSecretKey.isBlank()) {
-            throw new ApiException(
-                HttpStatus.SERVICE_UNAVAILABLE,
-                "Stripe aún no tiene STRIPE_SECRET_KEY configurado en este entorno. El staff puede activar tu plan desde Caja en Recepción (/admin/caja)."
-            );
-        }
+        String existingCustomerId = subscriptionRepo.findByUserIdOrderByCurrentPeriodEndDesc(userId).stream()
+            .map(Subscription::getStripeCustomerId)
+            .filter(id -> id != null && !id.isBlank())
+            .findFirst()
+            .orElse(null);
 
-        try {
-            Stripe.apiKey = stripeSecretKey;
-            String customerId = resolveOrCreateStripeCustomer(user);
-            long unitAmountCents = plan.getPriceMxn().multiply(BigDecimal.valueOf(100)).longValueExact();
+        PaymentGatewayPort.CheckoutResult result = paymentGatewayPort.createCheckoutSession(
+            new PaymentGatewayPort.CheckoutCommand(
+                existingCustomerId,
+                user.getEmail(),
+                user.getFullName(),
+                plan.getName(),
+                plan.getPriceMxn(),
+                autoRenew,
+                frontendUrl + "/app?pago=ok",
+                frontendUrl + "/planes?pago=cancelado",
+                Map.of(
+                    "userId", userId.toString(),
+                    "planId", planId.toString(),
+                    "invoiceId", invoice.getId().toString(),
+                    "autoRenew", String.valueOf(autoRenew)
+                )
+            )
+        );
 
-            SessionCreateParams.Builder builder = SessionCreateParams.builder()
-                .setCustomer(customerId)
-                .setSuccessUrl(frontendUrl + "/app?pago=ok")
-                .setCancelUrl(frontendUrl + "/planes?pago=cancelado")
-                .putMetadata("userId", userId.toString())
-                .putMetadata("planId", planId.toString())
-                .putMetadata("invoiceId", invoice.getId().toString())
-                .putMetadata("autoRenew", String.valueOf(autoRenew));
+        invoice.setStripePaymentLinkUrl(result.checkoutUrl());
+        invoiceRepo.save(invoice);
 
-            if (autoRenew) {
-                builder.setMode(SessionCreateParams.Mode.SUBSCRIPTION)
-                    .addPaymentMethodType(SessionCreateParams.PaymentMethodType.CARD)
-                    .addLineItem(SessionCreateParams.LineItem.builder()
-                        .setQuantity(1L)
-                        .setPriceData(SessionCreateParams.LineItem.PriceData.builder()
-                            .setCurrency("mxn")
-                            .setUnitAmount(unitAmountCents)
-                            .setRecurring(SessionCreateParams.LineItem.PriceData.Recurring.builder()
-                                .setInterval(SessionCreateParams.LineItem.PriceData.Recurring.Interval.MONTH)
-                                .build())
-                            .setProductData(SessionCreateParams.LineItem.PriceData.ProductData.builder()
-                                .setName(plan.getName())
-                                .build())
-                            .build())
-                        .build());
-            } else {
-                builder.setMode(SessionCreateParams.Mode.PAYMENT)
-                    .addPaymentMethodType(SessionCreateParams.PaymentMethodType.CARD)
-                    .addPaymentMethodType(SessionCreateParams.PaymentMethodType.CUSTOMER_BALANCE)
-                    .setPaymentMethodOptions(SessionCreateParams.PaymentMethodOptions.builder()
-                        .setCustomerBalance(SessionCreateParams.PaymentMethodOptions.CustomerBalance.builder()
-                            .setFundingType(SessionCreateParams.PaymentMethodOptions.CustomerBalance.FundingType.BANK_TRANSFER)
-                            .setBankTransfer(SessionCreateParams.PaymentMethodOptions.CustomerBalance.BankTransfer.builder()
-                                .setType(SessionCreateParams.PaymentMethodOptions.CustomerBalance.BankTransfer.Type.MX_BANK_TRANSFER)
-                                .build())
-                            .build())
-                        .build())
-                    .addLineItem(SessionCreateParams.LineItem.builder()
-                        .setQuantity(1L)
-                        .setPriceData(SessionCreateParams.LineItem.PriceData.builder()
-                            .setCurrency("mxn")
-                            .setUnitAmount(unitAmountCents)
-                            .setProductData(SessionCreateParams.LineItem.PriceData.ProductData.builder()
-                                .setName(plan.getName())
-                                .build())
-                            .build())
-                        .build());
-            }
-
-            Session session = Session.create(builder.build());
-            invoice.setStripePaymentLinkUrl(session.getUrl());
-            invoiceRepo.save(invoice);
-
-            return new CheckoutResponse(session.getUrl(), invoice.getId(), autoRenew ? "SUBSCRIPTION" : "PAYMENT");
-        } catch (ApiException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            log.error("Error creando Stripe Checkout Session", ex);
-            throw new ApiException(HttpStatus.BAD_GATEWAY, "Error al comunicarse con Stripe: " + ex.getMessage());
-        }
+        return new CheckoutResponse(result.checkoutUrl(), invoice.getId(), autoRenew ? "SUBSCRIPTION" : "PAYMENT");
     }
 
     @Transactional
     public void handleStripeWebhook(String payload, String sigHeader) {
-        if (stripeWebhookSecret == null || stripeWebhookSecret.isBlank()) {
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "STRIPE_WEBHOOK_SECRET no configurado.");
-        }
+        var eventOpt = paymentGatewayPort.verifyAndParseWebhook(payload, sigHeader);
+        if (eventOpt.isEmpty()) return;
 
-        Event event;
-        try {
-            event = Webhook.constructEvent(payload, sigHeader, stripeWebhookSecret);
-        } catch (Exception e) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Firma de Stripe Webhook inválida.");
-        }
-
-        switch (event.getType()) {
+        var ev = eventOpt.get();
+        switch (ev.eventType()) {
             case "checkout.session.completed" -> {
-                Session session = (Session) event.getDataObjectDeserializer().getObject().orElse(null);
-                if (session == null || !"paid".equalsIgnoreCase(session.getPaymentStatus())) {
-                    return;
-                }
-                Map<String, String> meta = session.getMetadata();
+                if (!"paid".equalsIgnoreCase(ev.paymentStatus())) return;
+                Map<String, String> meta = ev.metadata();
                 UUID userId = UUID.fromString(meta.get("userId"));
                 UUID planId = UUID.fromString(meta.get("planId"));
                 UUID invoiceId = UUID.fromString(meta.get("invoiceId"));
                 boolean autoRenew = Boolean.parseBoolean(meta.getOrDefault("autoRenew", "false"));
 
-                String method = session.getPaymentMethodTypes() != null && session.getPaymentMethodTypes().contains("customer_balance")
-                    ? "STRIPE_SPEI"
-                    : "STRIPE_CARD";
-
                 fulfillPaidInvoice(
-                    invoiceId, userId, planId, method,
-                    session.getCustomer(), session.getSubscription(),
-                    session.getPaymentIntent(), autoRenew, null, "Confirmado vía Stripe Webhook"
+                    invoiceId, userId, planId, ev.paymentMethodCode(),
+                    ev.customerId(), ev.subscriptionId(), ev.paymentIntentId(),
+                    autoRenew, null, "Confirmado vía PaymentGateway Webhook"
                 );
             }
-            case "invoice.paid" -> log.info("Stripe invoice.paid recibido para renovación recurrente.");
-            case "invoice.payment_failed" -> log.warn("Stripe invoice.payment_failed recibido: marcar suscripción PAST_DUE y notificar WhatsApp.");
-            default -> log.debug("Stripe evento ignorado: {}", event.getType());
+            case "invoice.paid" -> log.info("Webhook invoice.paid recibido para renovación recurrente.");
+            case "invoice.payment_failed" -> log.warn("Webhook invoice.payment_failed recibido: revisar suscripción PAST_DUE.");
+            default -> log.debug("Evento webhook ignorado: {}", ev.eventType());
         }
     }
 
-    /**
-     * Cobro manual en recepción (Efectivo, Transferencia directa o Terminal física).
-     * Activa o renueva los 30 días respetando la fecha de corte aniversario.
-     */
     @Transactional
     public SubscriptionDTO recordReceptionPayment(
             UUID adminUserId, String memberEmail, UUID planId, String paymentMethod, String notes) {
@@ -404,7 +334,6 @@ public class BillingService {
 
         LocalDate today = LocalDate.now(MX_ZONE);
 
-        // Buscar suscripción existente para el mismo plan (o crear nueva con fecha de corte aniversario = hoy)
         Subscription sub = subscriptionRepo.findByUserIdOrderByCurrentPeriodEndDesc(userId).stream()
             .filter(s -> s.getPlan().getId().equals(planId))
             .findFirst()
@@ -446,24 +375,8 @@ public class BillingService {
         return sub;
     }
 
-    private String resolveOrCreateStripeCustomer(User user) throws Exception {
-        String existing = subscriptionRepo.findByUserIdOrderByCurrentPeriodEndDesc(user.getId()).stream()
-            .map(Subscription::getStripeCustomerId)
-            .filter(id -> id != null && !id.isBlank())
-            .findFirst()
-            .orElse(null);
-        if (existing != null) return existing;
-
-        Customer customer = Customer.create(CustomerCreateParams.builder()
-            .setEmail(user.getEmail())
-            .setName(user.getFullName())
-            .putMetadata("userId", user.getId().toString())
-            .build());
-        return customer.getId();
-    }
-
     /**
-     * Job diario (9:00 AM CDMX) para detectar vencimientos a 3 días y el día de corte (cadencia anti-spam).
+     * Job diario (9:00 AM CDMX): envía aviso vía NotificationPort 3 días antes y el día de corte.
      */
     @Scheduled(cron = "0 0 9 * * *", zone = "America/Mexico_City")
     @Transactional(readOnly = true)
@@ -473,8 +386,19 @@ public class BillingService {
         List<Subscription> dueSoon = subscriptionRepo.findByStatusAndCurrentPeriodEndIn(
             "ACTIVE", List.of(today, inThreeDays)
         );
-        if (!dueSoon.isEmpty()) {
-            log.info("Billing Reminder Job: {} suscripciones por vencer hoy o en 3 días (listas para WhatsApp Cloud API).", dueSoon.size());
+        for (Subscription sub : dueSoon) {
+            if (sub.isAutoRenew()) continue;
+            userRepo.findById(sub.getUserId()).ifPresent(u -> {
+                if (u.getPhoneWhatsapp() != null && !u.getPhoneWhatsapp().isBlank()) {
+                    String when = sub.getCurrentPeriodEnd().equals(today) ? "HOY" : "en 3 días (" + sub.getCurrentPeriodEnd() + ")";
+                    notificationPort.sendWhatsAppMessage(
+                        u.getPhoneWhatsapp(),
+                        "Hola " + u.getFullName() + ", tu " + sub.getPlan().getName()
+                            + " en Infierno Dome vence " + when + ". Renueva por SPEI/tarjeta en "
+                            + frontendUrl + "/planes o en recepción."
+                    );
+                }
+            });
         }
     }
 
