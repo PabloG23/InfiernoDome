@@ -23,7 +23,6 @@ export interface DisciplineDTO {
   slug: string;
   name: string;
   description: string | null;
-  intensityLevel: string;
   active?: boolean;
 }
 
@@ -51,7 +50,6 @@ export interface SessionDTO {
   status: "SCHEDULED" | "CANCELLED" | "COMPLETED";
   disciplineName: string;
   disciplineSlug: string;
-  intensityLevel: string;
   coachName: string;
 }
 

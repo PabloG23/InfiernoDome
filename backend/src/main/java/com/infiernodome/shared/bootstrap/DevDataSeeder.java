@@ -46,25 +46,21 @@ public class DevDataSeeder implements CommandLineRunner {
                 .slug("cross-infierno-hiit")
                 .name("CROSS-INFIERNO HIIT")
                 .description("Circuitos metabólicos de alta intensidad en turf sintético.")
-                .intensityLevel("ALTA")
                 .build());
             ClassDiscipline box = disciplineRepo.save(ClassDiscipline.builder()
                 .slug("engine-box")
                 .name("ENGINE & BOX")
                 .description("Acondicionamiento de boxeo y resistencia cardiovascular.")
-                .intensityLevel("TODOS")
                 .build());
             ClassDiscipline hyrox = disciplineRepo.save(ClassDiscipline.builder()
                 .slug("hyrox-conditioning")
                 .name("HYROX CONDITIONING")
                 .description("Trineos, remo, carrera y fuerza funcional de competencia.")
-                .intensityLevel("BRUTAL")
                 .build());
             ClassDiscipline strength = disciplineRepo.save(ClassDiscipline.builder()
                 .slug("fuerza-potencia")
                 .name("FUERZA & POTENCIA")
                 .description("Entrenamiento de fuerza estructurada con barras y kettlebells.")
-                .intensityLevel("INTERMEDIO")
                 .build());
 
             ZoneId mx = ZoneId.of("America/Mexico_City");

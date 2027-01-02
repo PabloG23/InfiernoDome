@@ -21,8 +21,8 @@ export function LiveNextSessionCard() {
   const title = nextSession?.disciplineName ?? "CROSS-INFIERNO HIIT";
   const zone = nextSession?.zone ?? "CANCHA TURF B";
   const meta = nextSession
-    ? `${nextSession.durationMinutes} MIN · ${nextSession.coachName.toUpperCase()} · NIVEL ${nextSession.intensityLevel}`
-    : "50 MIN · CUPO CONTROLADO · INTENSIDAD ALTA";
+    ? `${nextSession.durationMinutes} MIN · ${nextSession.coachName.toUpperCase()} · CUPO CONTROLADO`
+    : "50 MIN · CUPO CONTROLADO";
   const timeStr = nextSession
     ? new Date(nextSession.startAt).toLocaleTimeString("es-MX", {
         hour: "2-digit",

@@ -208,8 +208,7 @@ export default function ClasesPage() {
                       {s.disciplineName}
                     </div>
                     <div className="font-mono text-xs text-dome-muted">
-                      {s.coachName} ·{" "}
-                      <span className="text-white">NIVEL {s.intensityLevel}</span>
+                      {s.coachName}
                     </div>
                   </div>
 

@@ -31,8 +31,7 @@ public class AdminClassesController {
     public record CreateDisciplineRequest(
         @NotBlank String slug,
         @NotBlank String name,
-        String description,
-        String intensityLevel
+        String description
     ) {}
 
     public record CreateTemplateRequest(
@@ -69,7 +68,7 @@ public class AdminClassesController {
     public ResponseEntity<ClassesService.DisciplineDTO> createDiscipline(
             @Valid @RequestBody CreateDisciplineRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(classesService.createDiscipline(req.slug(), req.name(), req.description(), req.intensityLevel()));
+            .body(classesService.createDiscipline(req.slug(), req.name(), req.description()));
     }
 
     @PatchMapping("/disciplines/{disciplineId}/toggle")

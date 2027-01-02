@@ -28,10 +28,6 @@ public class ClassDiscipline {
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    @Column(name = "intensity_level", nullable = false, length = 32)
-    @Builder.Default
-    private String intensityLevel = "TODOS";
-
     @Column(name = "cover_r2_key", length = 500)
     private String coverR2Key;
 

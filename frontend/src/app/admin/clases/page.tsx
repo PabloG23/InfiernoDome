@@ -52,7 +52,6 @@ export default function AdminClasesPage() {
   // Form disciplina nueva
   const [discName, setDiscName] = useState("");
   const [discSlug, setDiscSlug] = useState("");
-  const [discIntensity, setDiscIntensity] = useState("ALTA");
   const [discDesc, setDiscDesc] = useState("");
 
   const isStaff = user?.roles.includes("ADMIN") || user?.roles.includes("COACH");
@@ -222,7 +221,6 @@ export default function AdminClasesPage() {
           slug,
           name: discName.toUpperCase(),
           description: discDesc,
-          intensityLevel: discIntensity,
         }),
       });
       setDiscName("");
@@ -498,15 +496,6 @@ export default function AdminClasesPage() {
                   <input type="text" required value={discName} onChange={(e) => setDiscName(e.target.value)} placeholder="Ej. SPINNING INFIERNO" className="w-full min-h-[44px] px-3 bg-dome-bg border border-dome-border text-sm text-white" />
                 </div>
                 <div className="space-y-1">
-                  <label className="block font-mono text-xs uppercase text-dome-muted">Intensidad</label>
-                  <select value={discIntensity} onChange={(e) => setDiscIntensity(e.target.value)} className="w-full min-h-[44px] px-3 bg-dome-bg border border-dome-border text-sm text-white">
-                    <option value="TODOS">TODOS</option>
-                    <option value="INTERMEDIO">INTERMEDIO</option>
-                    <option value="ALTA">ALTA</option>
-                    <option value="BRUTAL">BRUTAL</option>
-                  </select>
-                </div>
-                <div className="space-y-1">
                   <label className="block font-mono text-xs uppercase text-dome-muted">Descripción</label>
                   <textarea rows={2} value={discDesc} onChange={(e) => setDiscDesc(e.target.value)} className="w-full p-3 bg-dome-bg border border-dome-border text-sm text-white" />
                 </div>
@@ -524,7 +513,9 @@ export default function AdminClasesPage() {
                 <div key={d.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="font-display text-xl text-white uppercase">{d.name}</div>
-                    <div className="font-mono text-[11px] text-dome-muted">Nivel: {d.intensityLevel} · slug: {d.slug}</div>
+                    <div className="font-mono text-[11px] text-dome-muted">
+                      {d.description || d.slug}
+                    </div>
                   </div>
                   <div className="flex items-center gap-3">
                     {isAdmin ? (

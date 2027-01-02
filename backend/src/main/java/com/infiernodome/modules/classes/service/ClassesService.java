@@ -34,9 +34,9 @@ public class ClassesService {
     private final UserRepository userRepo;
     private final BillingService billingService;
 
-    public record DisciplineDTO(UUID id, String slug, String name, String description, String intensityLevel, boolean active) {
+    public record DisciplineDTO(UUID id, String slug, String name, String description, boolean active) {
         public static DisciplineDTO from(ClassDiscipline d) {
-            return new DisciplineDTO(d.getId(), d.getSlug(), d.getName(), d.getDescription(), d.getIntensityLevel(), d.isActive());
+            return new DisciplineDTO(d.getId(), d.getSlug(), d.getName(), d.getDescription(), d.isActive());
         }
     }
 
@@ -64,7 +64,6 @@ public class ClassesService {
         SessionStatus status,
         String disciplineName,
         String disciplineSlug,
-        String intensityLevel,
         String coachName
     ) {}
 
@@ -369,7 +368,7 @@ public class ClassesService {
     }
 
     @Transactional
-    public DisciplineDTO createDiscipline(String slug, String name, String description, String intensityLevel) {
+    public DisciplineDTO createDiscipline(String slug, String name, String description) {
         if (disciplineRepo.findBySlug(slug).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, "Ya existe una disciplina con ese slug.");
         }
@@ -377,7 +376,6 @@ public class ClassesService {
             .slug(slug.trim().toLowerCase())
             .name(name.trim())
             .description(description)
-            .intensityLevel(intensityLevel == null || intensityLevel.isBlank() ? "TODOS" : intensityLevel.toUpperCase())
             .active(true)
             .build());
         return DisciplineDTO.from(saved);
@@ -490,7 +488,6 @@ public class ClassesService {
             s.getStatus(),
             s.getDiscipline().getName(),
             s.getDiscipline().getSlug(),
-            s.getDiscipline().getIntensityLevel(),
             s.getCoachUserId() != null ? coachNames.getOrDefault(s.getCoachUserId(), "Staff Infierno") : "Staff Infierno"
         );
     }
