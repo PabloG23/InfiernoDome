@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { QRCodeSVG } from "qrcode.react";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch, type BookingDTO, type SubscriptionDTO } from "@/lib/api";
 import { Badge, Button, Panel, SectionHeader } from "@/components/ui";
@@ -129,16 +130,20 @@ export default function MemberAppPage() {
             <div className="font-mono text-xs text-dome-muted">{user.email}</div>
           </div>
 
-          {/* Código visual de Check-in */}
-          <div className="bg-white text-dome-bg p-5 max-w-[240px] mx-auto space-y-2">
+          {/* Código QR Escaneable Real */}
+          <div className="bg-white text-dome-bg p-5 max-w-[240px] mx-auto space-y-3 flex flex-col items-center">
             <div className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#52525B]">
               CHECK-IN RECEPCIÓN
             </div>
-            <div className="font-mono text-sm font-bold break-all border-y border-[#E4E4E7] py-3">
+            <QRCodeSVG
+              value={user.qrMemberCode}
+              size={168}
+              bgColor="#FFFFFF"
+              fgColor="#050506"
+              level="M"
+            />
+            <div className="font-mono text-[10px] text-[#52525B] break-all">
               {user.qrMemberCode}
-            </div>
-            <div className="font-mono text-[10px] text-[#52525B]">
-              INFIERNO DOME · ID ÚNICO
             </div>
           </div>
 

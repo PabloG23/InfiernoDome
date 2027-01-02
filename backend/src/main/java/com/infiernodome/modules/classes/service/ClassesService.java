@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -23,17 +25,32 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ClassesService {
 
+    private static final ZoneId MX_ZONE = ZoneId.of("America/Mexico_City");
+
     private final ClassDisciplineRepository disciplineRepo;
+    private final ClassTemplateRepository templateRepo;
     private final ClassSessionRepository sessionRepo;
     private final ClassBookingRepository bookingRepo;
     private final UserRepository userRepo;
     private final BillingService billingService;
 
-    public record DisciplineDTO(UUID id, String slug, String name, String description, String intensityLevel) {
+    public record DisciplineDTO(UUID id, String slug, String name, String description, String intensityLevel, boolean active) {
         public static DisciplineDTO from(ClassDiscipline d) {
-            return new DisciplineDTO(d.getId(), d.getSlug(), d.getName(), d.getDescription(), d.getIntensityLevel());
+            return new DisciplineDTO(d.getId(), d.getSlug(), d.getName(), d.getDescription(), d.getIntensityLevel(), d.isActive());
         }
     }
+
+    public record TemplateDTO(
+        UUID id,
+        UUID disciplineId,
+        String disciplineName,
+        short dayOfWeek,
+        LocalTime startTime,
+        int durationMinutes,
+        String zone,
+        int defaultCapacity,
+        boolean active
+    ) {}
 
     public record SessionDTO(
         UUID id,
@@ -77,6 +94,127 @@ public class ClassesService {
         return disciplineRepo.findByActiveTrueOrderByNameAsc().stream()
             .map(DisciplineDTO::from)
             .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<DisciplineDTO> listAllDisciplines() {
+        return disciplineRepo.findAll().stream()
+            .sorted((a, b) -> a.getName().compareToIgnoreCase(b.getName()))
+            .map(DisciplineDTO::from)
+            .toList();
+    }
+
+    @Transactional
+    public DisciplineDTO toggleDiscipline(UUID disciplineId) {
+        ClassDiscipline d = disciplineRepo.findById(disciplineId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Disciplina no encontrada."));
+        d.setActive(!d.isActive());
+        return DisciplineDTO.from(disciplineRepo.save(d));
+    }
+
+    @Transactional(readOnly = true)
+    public List<SessionDTO> listNextUpcomingSessions() {
+        List<ClassSession> upcoming = sessionRepo.findTop5ByStatusAndStartAtAfterOrderByStartAtAsc(
+            SessionStatus.SCHEDULED, Instant.now()
+        );
+        Map<UUID, String> coachNames = resolveCoachNames(upcoming);
+        return upcoming.stream().map(s -> toSessionDTO(s, coachNames)).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<TemplateDTO> listActiveTemplates() {
+        return templateRepo.findByActiveTrueOrderByDayOfWeekAscStartTimeAsc().stream()
+            .map(t -> new TemplateDTO(
+                t.getId(), t.getDiscipline().getId(), t.getDiscipline().getName(),
+                t.getDayOfWeek(), t.getStartTime(), t.getDurationMinutes(),
+                t.getZone(), t.getDefaultCapacity(), t.isActive()
+            ))
+            .toList();
+    }
+
+    @Transactional
+    public TemplateDTO createTemplate(
+            UUID disciplineId, UUID coachUserId, short dayOfWeek, LocalTime startTime,
+            int durationMinutes, String zone, int defaultCapacity) {
+        ClassDiscipline discipline = disciplineRepo.findById(disciplineId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Disciplina no encontrada."));
+        ClassTemplate saved = templateRepo.save(ClassTemplate.builder()
+            .discipline(discipline)
+            .coachUserId(coachUserId)
+            .dayOfWeek(dayOfWeek)
+            .startTime(startTime)
+            .durationMinutes(durationMinutes)
+            .zone(zone)
+            .defaultCapacity(defaultCapacity)
+            .active(true)
+            .build());
+        return new TemplateDTO(
+            saved.getId(), discipline.getId(), discipline.getName(),
+            saved.getDayOfWeek(), saved.getStartTime(), saved.getDurationMinutes(),
+            saved.getZone(), saved.getDefaultCapacity(), saved.isActive()
+        );
+    }
+
+    @Transactional
+    public void deactivateTemplate(UUID templateId) {
+        ClassTemplate t = templateRepo.findById(templateId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Horario fijo no encontrado."));
+        t.setActive(false);
+        templateRepo.save(t);
+    }
+
+    @Transactional
+    public int generateSessionsFromTemplates(int daysAhead) {
+        int safeDays = Math.min(Math.max(daysAhead, 1), 60);
+        List<ClassTemplate> templates = templateRepo.findByActiveTrueOrderByDayOfWeekAscStartTimeAsc();
+        LocalDate today = LocalDate.now(MX_ZONE);
+        int created = 0;
+
+        for (int i = 0; i < safeDays; i++) {
+            LocalDate date = today.plusDays(i);
+            short dow = (short) date.getDayOfWeek().getValue();
+            for (ClassTemplate t : templates) {
+                if (t.getDayOfWeek().equals(dow) && !sessionRepo.existsByTemplateIdAndSessionDate(t.getId(), date)) {
+                    sessionRepo.save(ClassSession.builder()
+                        .templateId(t.getId())
+                        .discipline(t.getDiscipline())
+                        .coachUserId(t.getCoachUserId())
+                        .sessionDate(date)
+                        .startAt(date.atTime(t.getStartTime()).atZone(MX_ZONE).toInstant())
+                        .durationMinutes(t.getDurationMinutes())
+                        .zone(t.getZone())
+                        .maxCapacity(t.getDefaultCapacity())
+                        .bookedCount(0)
+                        .status(SessionStatus.SCHEDULED)
+                        .build());
+                    created++;
+                }
+            }
+        }
+        return created;
+    }
+
+    @Transactional
+    public void cancelSession(UUID sessionId) {
+        ClassSession session = sessionRepo.findById(sessionId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Sesión no encontrada."));
+        session.setStatus(SessionStatus.CANCELLED);
+        sessionRepo.save(session);
+
+        List<ClassBooking> bookings = bookingRepo.findBySessionIdOrderByCreatedAtAsc(sessionId);
+        for (ClassBooking b : bookings) {
+            if (b.getStatus() != BookingStatus.CANCELLED) {
+                if (b.isTrial()) {
+                    userRepo.findById(b.getUserId()).ifPresent(u -> {
+                        u.setTrialClassUsed(false);
+                        userRepo.save(u);
+                    });
+                }
+                b.setStatus(BookingStatus.CANCELLED);
+                b.setWaitlistPosition(null);
+                bookingRepo.save(b);
+            }
+        }
     }
 
     @Transactional(readOnly = true)

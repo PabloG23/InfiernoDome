@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Badge, Panel } from "@/components/ui";
+import { LiveNextSessionCard } from "@/components/LiveNextSessionCard";
 
 export default function HomePage() {
   return (
@@ -62,50 +63,9 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Tarjeta de Telemetría en Vivo */}
+            {/* Tarjeta de Telemetría en Vivo (Conectada a PostgreSQL) */}
             <div className="lg:col-span-5">
-              <Panel variant="ember" className="space-y-4">
-                <div className="flex items-center justify-between gap-2 border-b border-dome-border pb-3">
-                  <span className="font-mono text-xs uppercase tracking-widest text-dome-ember font-bold flex items-center gap-2">
-                    <span className="w-2 h-2 bg-dome-ember rounded-full animate-pulse" />
-                    Siguiente Sesión Hoy
-                  </span>
-                  <span className="font-mono text-xs text-dome-turf font-bold">
-                    CANCHA TURF B
-                  </span>
-                </div>
-
-                <div className="flex items-baseline justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="font-display text-2xl sm:text-3xl text-white tracking-wide uppercase">
-                      CROSS-INFIERNO HIIT
-                    </div>
-                    <div className="font-mono text-xs text-dome-muted mt-1">
-                      50 MIN · CUPO CONTROLADO · INTENSIDAD ALTA
-                    </div>
-                  </div>
-                  <div className="font-mono text-2xl sm:text-3xl font-bold text-white shrink-0">
-                    19:00
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex justify-between font-mono text-xs">
-                    <span className="text-dome-muted">CAPACIDAD EN VIVO</span>
-                    <span className="text-dome-ember font-bold">14 / 16 · QUEDAN 02</span>
-                  </div>
-                  <div className="w-full h-2 bg-dome-border overflow-hidden">
-                    <div className="h-full bg-dome-ember w-[87.5%]" />
-                  </div>
-                </div>
-
-                <Link
-                  href="/clases"
-                  className="min-h-[44px] w-full py-3 inline-flex items-center justify-center bg-dome-ember hover:bg-dome-emberBright text-white font-mono text-xs font-bold uppercase tracking-widest transition-colors"
-                >
-                  Ver Parrilla y Apartar Lugar →
-                </Link>
-              </Panel>
+              <LiveNextSessionCard />
             </div>
           </div>
 

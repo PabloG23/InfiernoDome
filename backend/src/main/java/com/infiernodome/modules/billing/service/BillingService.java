@@ -43,6 +43,7 @@ public class BillingService {
     private final SubscriptionRepository subscriptionRepo;
     private final PaymentInvoiceRepository invoiceRepo;
     private final UserRepository userRepo;
+    private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     @Value("${app.stripe.secret-key:}")
     private String stripeSecretKey;
@@ -104,6 +105,20 @@ public class BillingService {
         Instant paidAt
     ) {}
 
+    public record ExpiringSubscriptionDTO(
+        UUID subscriptionId,
+        UUID userId,
+        String fullName,
+        String email,
+        String phoneWhatsapp,
+        String planName,
+        BigDecimal priceMxn,
+        short billingAnchorDay,
+        LocalDate currentPeriodEnd,
+        long daysUntilDue,
+        boolean autoRenew
+    ) {}
+
     public record CheckoutResponse(
         String checkoutUrl,
         UUID invoiceId,
@@ -149,6 +164,64 @@ public class BillingService {
         Map<UUID, User> users = userRepo.findAllById(uids).stream()
             .collect(java.util.stream.Collectors.toMap(User::getId, u -> u));
         return list.stream().map(i -> toInvoiceDTO(i, users.get(i.getUserId()))).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExpiringSubscriptionDTO> listExpiringOrOverdue(int withinDays) {
+        LocalDate today = LocalDate.now(MX_ZONE);
+        LocalDate limit = today.plusDays(Math.max(withinDays, 1));
+        List<Subscription> allActive = subscriptionRepo.findAll().stream()
+            .filter(s -> "ACTIVE".equals(s.getStatus()) || "PAST_DUE".equals(s.getStatus()))
+            .filter(s -> !s.getCurrentPeriodEnd().isAfter(limit))
+            .sorted((a, b) -> a.getCurrentPeriodEnd().compareTo(b.getCurrentPeriodEnd()))
+            .toList();
+
+        List<UUID> uids = allActive.stream().map(Subscription::getUserId).distinct().toList();
+        Map<UUID, User> users = userRepo.findAllById(uids).stream()
+            .collect(java.util.stream.Collectors.toMap(User::getId, u -> u));
+
+        return allActive.stream().map(s -> {
+            User u = users.get(s.getUserId());
+            long daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, s.getCurrentPeriodEnd());
+            return new ExpiringSubscriptionDTO(
+                s.getId(), s.getUserId(),
+                u != null ? u.getFullName() : "Socio",
+                u != null ? u.getEmail() : "",
+                u != null ? u.getPhoneWhatsapp() : null,
+                s.getPlan().getName(), s.getPlan().getPriceMxn(),
+                s.getBillingAnchorDay(), s.getCurrentPeriodEnd(),
+                daysLeft, s.isAutoRenew()
+            );
+        }).toList();
+    }
+
+    @Transactional
+    public PlanDTO createPlan(String vertical, UUID disciplineId, String name, String description, BigDecimal priceMxn) {
+        Plan saved = planRepo.save(Plan.builder()
+            .vertical(vertical == null || vertical.isBlank() ? "CLASSES" : vertical.toUpperCase())
+            .disciplineId(disciplineId)
+            .name(name.trim())
+            .description(description)
+            .billingType("MONTHLY")
+            .priceMxn(priceMxn)
+            .active(true)
+            .build());
+        return PlanDTO.from(saved);
+    }
+
+    @Transactional
+    public User quickCreateMember(String fullName, String email, String phoneWhatsapp, String rawPassword) {
+        if (userRepo.existsByEmailIgnoreCase(email.trim())) {
+            throw new ApiException(HttpStatus.CONFLICT, "Ya existe un socio registrado con ese correo.");
+        }
+        return userRepo.save(User.builder()
+            .fullName(fullName.trim())
+            .email(email.trim().toLowerCase())
+            .phoneWhatsapp(phoneWhatsapp)
+            .passwordHash(passwordEncoder.encode(rawPassword))
+            .roles(java.util.Set.of(com.infiernodome.modules.auth.domain.Role.MEMBER))
+            .active(true)
+            .build());
     }
 
     /**

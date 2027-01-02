@@ -26,7 +26,12 @@ public class PublicClassesController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         LocalDate start = from != null ? from : LocalDate.now();
-        LocalDate end = to != null ? to : start.plusDays(6);
+        LocalDate end = to != null ? to : start.plusDays(13);
         return ResponseEntity.ok(classesService.listSessions(start, end));
+    }
+
+    @GetMapping("/upcoming")
+    public ResponseEntity<List<ClassesService.SessionDTO>> getNextUpcoming() {
+        return ResponseEntity.ok(classesService.listNextUpcomingSessions());
     }
 }

@@ -24,6 +24,19 @@ export interface DisciplineDTO {
   name: string;
   description: string | null;
   intensityLevel: string;
+  active?: boolean;
+}
+
+export interface TemplateDTO {
+  id: string;
+  disciplineId: string;
+  disciplineName: string;
+  dayOfWeek: number;
+  startTime: string;
+  durationMinutes: number;
+  zone: string;
+  defaultCapacity: number;
+  active: boolean;
 }
 
 export interface SessionDTO {
@@ -92,6 +105,20 @@ export interface CheckoutResponse {
   checkoutUrl: string;
   invoiceId: string;
   mode: string;
+}
+
+export interface ExpiringSubscriptionDTO {
+  subscriptionId: string;
+  userId: string;
+  fullName: string;
+  email: string;
+  phoneWhatsapp: string | null;
+  planName: string;
+  priceMxn: number;
+  billingAnchorDay: number;
+  currentPeriodEnd: string;
+  daysUntilDue: number;
+  autoRenew: boolean;
 }
 
 export interface RosterItemDTO {
