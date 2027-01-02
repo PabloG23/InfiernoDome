@@ -526,14 +526,43 @@ export default function AdminClasesPage() {
                     <div className="font-display text-xl text-white uppercase">{d.name}</div>
                     <div className="font-mono text-[11px] text-dome-muted">Nivel: {d.intensityLevel} · slug: {d.slug}</div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant={d.active !== false ? "turf" : "steel"}>
-                      {d.active !== false ? "ACTIVA" : "INACTIVA"}
-                    </Badge>
-                    {isAdmin && (
-                      <Button variant="outline" size="sm" onClick={() => handleToggleDiscipline(d.id)}>
-                        {d.active !== false ? "Pausar" : "Activar"}
-                      </Button>
+                  <div className="flex items-center gap-3">
+                    {isAdmin ? (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={d.active !== false}
+                        aria-label={`Activar o desactivar ${d.name}`}
+                        onClick={() => handleToggleDiscipline(d.id)}
+                        className="min-h-[44px] inline-flex items-center gap-2.5 cursor-pointer group"
+                      >
+                        <span
+                          className={`font-mono text-[11px] uppercase font-bold ${
+                            d.active !== false ? "text-dome-turf" : "text-dome-muted"
+                          }`}
+                        >
+                          {d.active !== false ? "ACTIVA" : "INACTIVA"}
+                        </span>
+                        <span
+                          className={`relative inline-flex h-6 w-12 items-center border transition-colors ${
+                            d.active !== false
+                              ? "border-dome-turf bg-dome-turf/25"
+                              : "border-dome-border bg-dome-surface2"
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-4 w-4 transition-transform duration-150 ${
+                              d.active !== false
+                                ? "translate-x-6 bg-dome-turf"
+                                : "translate-x-1 bg-dome-muted"
+                            }`}
+                          />
+                        </span>
+                      </button>
+                    ) : (
+                      <Badge variant={d.active !== false ? "turf" : "steel"}>
+                        {d.active !== false ? "ACTIVA" : "INACTIVA"}
+                      </Badge>
                     )}
                   </div>
                 </div>
